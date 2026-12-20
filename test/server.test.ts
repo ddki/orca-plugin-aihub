@@ -240,7 +240,7 @@ function makeBackend(workspaces: { id: string; name: string; path: string; branc
         {
           pluginKey: 'local.mobile',
           name: 'AI-HUB Mobile',
-          version: '1.0.0',
+  version: '1.0.1',
           status: 'running',
           description: 'test plugin'
         }
@@ -392,7 +392,7 @@ test('server: pairing, E2EE API, files, git, SSE and device lifecycle', async ()
     pairing,
     backend: fake.backend,
     getSettings: () => settings,
-    version: '1.0.0',
+  version: '1.0.1',
     pluginKey: 'local.mobile',
     webRoot: path.join(process.cwd(), 'mobile'),
     assetRoot: path.join(process.cwd(), 'assets'),

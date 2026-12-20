@@ -484,6 +484,7 @@ function renderNetwork() {
             <div class="row" style="display:flex;gap:6px">
               <input id="relay-secret-input" type="password" placeholder="${esc(t('setting.relaySecret.placeholder'))}" autocomplete="new-password" />
               <button class="btn sm primary" type="button" data-action="save-relay-secret">${esc(t('setting.relaySecret.save'))}</button>
+              <button class="btn sm ghost" type="button" data-action="clear-relay-secret">${esc(t('setting.relaySecret.clear'))}</button>
             </div>
             <small>${esc(t('setting.relaySecret.help'))}</small>
           </div>
@@ -909,12 +910,28 @@ app.addEventListener('click', async (event) => {
       break
     case 'save-relay-secret': {
       const input = document.getElementById('relay-secret-input')
+      const urlInput = document.getElementById('field-relayUrl')
+      const fallbackInput = document.getElementById('field-publicRelayFallback')
       const value = input ? input.value.trim() : ''
       try {
-        state = await request('mobile.relay.secret', { value })
+        state = await request('mobile.relay.configure', {
+          url: urlInput ? urlInput.value : state.settings.relayUrl,
+          ...(value ? { secret: value } : {}),
+          fallback: fallbackInput ? fallbackInput.checked : state.settings.publicRelayFallback
+        })
         if (input) input.value = ''
         render()
-        toast(value ? t('toast.relaySecretSaved') : t('toast.relaySecretCleared'))
+        toast(value ? t('toast.relaySecretSaved') : t('toast.relayConfigured'))
+      } catch (error) {
+        toast(error?.message || t('toast.relaySecretSaveFailed'), 'error')
+      }
+      break
+    }
+    case 'clear-relay-secret': {
+      try {
+        state = await request('mobile.relay.secret', { value: '' })
+        render()
+        toast(t('toast.relaySecretCleared'))
       } catch (error) {
         toast(error?.message || t('toast.relaySecretSaveFailed'), 'error')
       }
@@ -1005,6 +1022,13 @@ app.addEventListener('change', (event) => {
   if (event.target?.id === 'panel-lang') {
     setPanelLanguagePreference(event.target.value)
     render()
+  }
+})
+
+app.addEventListener('submit', (event) => {
+  if (event.target?.id === 'network-form') {
+    event.preventDefault()
+    void saveSettings()
   }
 })
 

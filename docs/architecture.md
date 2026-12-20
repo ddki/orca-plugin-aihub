@@ -60,7 +60,7 @@
 
 1. Orca 启动 trusted-worker 并调用 `activate(orca)`；`Runtime` 读取 `orca.settings` 并 `store.load()` 载入持久状态。
 2. 注册：
-   - 16 个 panel handler（状态、开关、重启、配置、设备、中继、自检、日志、官方配对/设备/吊销、远程配对、打开收件箱、中继密钥）
+   - 17 个 panel handler（状态、开关、重启、配置、设备、中继重连/密钥/原子配置、自检、日志、官方配对/设备/吊销、远程配对、打开收件箱）
    - 5 个命令
    - 4 个事件（`agent.status.changed`、workspace created/removed/changed）
    - 1 个钩子（`agent.tool.before`，`onError: pass`）
@@ -130,7 +130,8 @@
 
 - 中继只存密文请求体与响应体；E2EE 在手机与宿主之间完成。
 - 流式响应：宿主返回 `text/event-stream` 时，`RelayClient` 向中继回 503 `relay_stream_unsupported`，客户端改轮询。
-- 连接状态：`RelayClient` 在 `fetch` 返回响应头（中继立即 `flushHeaders`）即置 `connected=true`，随后等待 body；失败指数退避 1.5s → 20s；`configure()` / `reconnect()` 支持运行中改地址/密钥。
+- 连接状态：`RelayClient` 在 `fetch` 返回响应头（中继立即 `flushHeaders`）即置 `connected=true`，随后等待 body；失败指数退避 1.5s → 20s；`configure()` / `reconnect()` 支持运行中改地址/密钥；`start` / `stop` / `reconnect` 经内部操作队列串行化，`MobileServer.reconnectRelay()` 只调用一次 `reconnect()`，避免并发重连相互停止。
+- 配置一致性：面板「保存并连接」通过 `mobile.relay.configure` 一次性保存 `relayUrl`、`publicRelayFallback` 与可选密钥后重连；密钥留空不会清除已有密钥，另有「清除密钥」调用 `mobile.relay.secret` 清空。单独的 `mobile.config.set` 修改 `relayUrl`/`publicRelayFallback` 仍会触发 `relay.configure()`。
 - `RelayClient` 会带 `X-Relay-Secret`（来自 `orca.secrets`）；中继用定时安全比较校验。
 
 ## 7. Orca 后端映射
@@ -175,7 +176,7 @@
 | `test/mobile-crypto.test.ts` | 浏览器纯 JS 加密与向量一致、配对链接解析 |
 | `test/i18n.test.ts` | 面板/移动端/worker 与服务端 UI 中英词典键覆盖、自动语言解析与手动覆盖、翻译插值、无缺失键 |
 | `test/server.test.ts` | 真实 HTTP 服务器 + 真实临时 git 仓库 + 假后端：健康、配对、E2EE GET/POST、列表信封、SSE 加密 hello 帧、会话/搜索/模型/命令、工作区/新建会话、文件/上传/分片/收件箱/越界拒绝、Git、自动化、账户、插件审批、官方/远程配对、扩展卡、deny、自我吊销 |
-| `test/worker.test.ts` | worker 请求/设置/配对/自检/日志清理/事件通知/工作区事件，以及真实端口启停和健康检查 |
+| `test/worker.test.ts` | worker 请求/设置/配对/自检/日志清理/事件通知/工作区事件/中继原子配置与密钥保留，以及真实端口启停和健康检查 |
 
 真实环境验证（Orca 1.4.316，Windows）还覆盖：iPhone 视口渲染、真实 WebCrypto 不可用环境下的配对、所有页面、文件创建/删除、设置主题/语言/字号、诊断、插件日志、修改连接地址、中继切换与轮询降级、中继独立冒烟。
 

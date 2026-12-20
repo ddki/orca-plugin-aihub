@@ -60,7 +60,7 @@ The panel's **Remote & App** tab creates:
 PORT=8787 RELAY_SECRET='long-random-secret' node relay/server.mjs
 ```
 
-In panel **Network**, set `Relay server URL` and `Relay shared secret`. The pairing link switches to `https://relay/r/<instance>`. Streaming over relay returns `relay_stream_unsupported`, so the mobile client automatically falls back to polling. See [docs/deployment.md](docs/deployment.md).
+In panel **Network**, set `Relay server URL` and `Relay shared secret`, then press **Save & connect** — it also applies the URL above and the fallback option and reconnects immediately. Leaving the secret box empty keeps the existing secret; use **Clear secret** to remove it. The pairing link switches to `https://relay/r/<instance>`. Streaming over relay returns `relay_stream_unsupported`, so the mobile client automatically falls back to polling. See [docs/deployment.md](docs/deployment.md).
 
 ## API
 
@@ -72,7 +72,7 @@ Full endpoint and protocol reference: [docs/mobile-api.md](docs/mobile-api.md).
 npm install
 npm run typecheck
 npm run validate
-npm run test        # 21 tests
+npm run test        # 22 tests
 npm run check
 node scripts/relay-smoke.mjs "<pairing link>"
 ```

@@ -6,7 +6,7 @@ test('worker exposes status, settings, pairing and events without starting the s
   const worker = await mountWorker(main, { host })
   const initial = await worker.request('mobile.state')
   assert.equal(initial.pluginKey, 'local.mobile')
-  assert.equal(initial.version, '1.0.0')
+  assert.equal(initial.version, '1.0.1')
   assert.equal(initial.server.running, false)
   assert.equal(initial.devices.length, 0)
   assert.equal(initial.pairing.policy, 'code')
@@ -87,5 +87,39 @@ test('worker toggles the real HTTP server on a free port and stops it again', as
   const stopped = await worker.request('mobile.server.toggle', { enabled: false })
   assert.equal(stopped.server.running, false)
   assert.equal(stopped.settings.enabled, false)
+  await worker.deactivate()
+})
+
+test('relay configure saves the URL and fallback, keeps an existing secret, and clears it on request', async () => {
+  const host = mockHost({ settings: { enabled: false } })
+  const worker = await mountWorker(main, { host })
+
+  const first = await worker.request('mobile.relay.configure', {
+    url: 'http://127.0.0.1:1',
+    secret: 'super-secret',
+    fallback: false
+  })
+  assert.equal(first.settings.relayUrl, 'http://127.0.0.1:1')
+  assert.equal(first.settings.publicRelayFallback, false)
+  assert.equal(first.relay.configured, true)
+  assert.equal(host.data().secrets.relaySecret, 'super-secret')
+  assert.equal(host.data().settings.relayUrl, 'http://127.0.0.1:1')
+
+  const second = await worker.request('mobile.relay.configure', {
+    url: 'http://127.0.0.1:1/',
+    fallback: true
+  })
+  assert.equal(second.settings.relayUrl, 'http://127.0.0.1:1')
+  assert.equal(second.settings.publicRelayFallback, true)
+  assert.equal(host.data().secrets.relaySecret, 'super-secret')
+
+  const cleared = await worker.request('mobile.relay.secret', { value: '' })
+  assert.equal(cleared.settings.relayUrl, 'http://127.0.0.1:1')
+  assert.notEqual(host.data().secrets.relaySecret, 'super-secret')
+
+  const disabled = await worker.request('mobile.relay.configure', { url: '', fallback: false })
+  assert.equal(disabled.settings.relayUrl, '')
+  assert.equal(disabled.relay.configured, false)
+
   await worker.deactivate()
 })

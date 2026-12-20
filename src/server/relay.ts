@@ -32,6 +32,7 @@ export class RelayClient implements RelayLike {
   private state: RelayStatus
   private lastLoggedError = ''
   private lastUrl = ''
+  private operations: Promise<void> = Promise.resolve()
   private readonly getSettings: () => PluginSettings
   private readonly getInstanceId: () => string
   private readonly getPort: () => number | null
@@ -77,6 +78,10 @@ export class RelayClient implements RelayLike {
   }
 
   start(): void {
+    this.startInternal()
+  }
+
+  private startInternal(): void {
     if (this.active) return
     const settings = this.getSettings()
     if (!settings.relayUrl) {
@@ -93,15 +98,20 @@ export class RelayClient implements RelayLike {
   }
 
   async stop(): Promise<void> {
+    return this.enqueue(() => this.stopInternal())
+  }
+
+  private async stopInternal(): Promise<void> {
     this.active = false
     this.controller?.abort()
+    const loop = this.loop
+    this.loop = null
+    this.controller = null
     try {
-      await this.loop
+      await loop
     } catch {
       /* ignore */
     }
-    this.loop = null
-    this.controller = null
     this.state = {
       ...this.status(),
       connected: false,
@@ -111,8 +121,19 @@ export class RelayClient implements RelayLike {
   }
 
   async reconnect(): Promise<void> {
-    await this.stop()
-    this.start()
+    return this.enqueue(async () => {
+      await this.stopInternal()
+      this.startInternal()
+    })
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const next = this.operations.then(task, task)
+    this.operations = next.then(
+      () => undefined,
+      () => undefined
+    )
+    return next
   }
 
   configure(): void {

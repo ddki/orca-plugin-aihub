@@ -264,10 +264,12 @@ export class MobileServer {
   }
 
   async reconnectRelay(): Promise<void> {
-    this.relay?.configure?.()
     if (this.relay?.reconnect) await this.relay.reconnect()
-    else await this.relay?.stop?.()
-    if (this.relay?.start) await this.relay.start()
+    else if (this.relay?.configure) this.relay.configure()
+    else {
+      await this.relay?.stop?.()
+      await this.relay?.start?.()
+    }
     this.notifyState(0)
   }
 

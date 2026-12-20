@@ -24,7 +24,7 @@ import { TunnelManager } from './server/tunnel'
 import { bestLanUrl, lanUrls } from './server/network'
 import { systemUiLocale, uiText, type UiLocale } from './shared/ui-i18n'
 
-export const VERSION = '1.0.0'
+export const VERSION = '1.0.1'
 export const PLUGIN_KEY = 'local.mobile'
 
 type SelfCheck = { id: string; title: string; ok: boolean; detail: string }
@@ -186,6 +186,32 @@ class Runtime {
         else await this.orca.secrets.delete('relaySecret')
         this.log('info', secret ? 'relay shared secret saved' : 'relay shared secret cleared')
         await this.server.reconnectRelay()
+        return this.server.snapshot()
+      }),
+      handle.handle('mobile.relay.configure', async (input) => {
+        const previous = this.settings
+        const patch: Record<string, unknown> = {}
+        if (typeof input?.url === 'string') patch.relayUrl = input.url
+        if (typeof input?.fallback === 'boolean') patch.publicRelayFallback = input.fallback
+        if (Object.keys(patch).length) {
+          const next = normaliseSettings({ ...this.settings, ...patch })
+          for (const key of ['relayUrl', 'publicRelayFallback'] as const) {
+            if (next[key] === previous[key]) continue
+            await this.orca.settings.set(key, next[key] as Parameters<typeof this.orca.settings.set>[1])
+          }
+          this.settings = next
+        }
+        const secret = typeof input?.secret === 'string' ? input.secret.trim() : ''
+        if (secret) await this.orca.secrets.set('relaySecret', secret)
+        this.log(
+          'info',
+          this.settings.relayUrl
+            ? `relay configured: ${this.settings.relayUrl}${secret ? ' (shared secret saved)' : ''}`
+            : 'relay disabled (empty URL)'
+        )
+        await this.server.reconnectRelay()
+        this.server.emitState()
+        this.postState()
         return this.server.snapshot()
       }),
       handle.handle('mobile.selfCheck', async () => this.selfCheck()),

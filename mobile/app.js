@@ -3148,7 +3148,7 @@ function renderSettings() {
     </div>
     <div class="settings-group">
       <div class="settings-group-title">${esc(t('settings.about'))}</div>
-      <div class="kv-row" style="padding:11px 12px"><span>${esc(t('settings.version'))}</span><span>1.0.0</span></div>
+      <div class="kv-row" style="padding:11px 12px"><span>${esc(t('settings.version'))}</span><span>1.0.1</span></div>
       <div class="kv-row" style="padding:11px 12px"><span>${esc(t('settings.protocol'))}</span><span>E2EE protocol v2</span></div>
       <div class="kv-row" style="padding:11px 12px"><span>${esc(t('settings.instance'))}</span><span class="mono">${esc(creds?.instanceId || '—')}</span></div>
       <div class="kv-row" style="padding:11px 12px"><span>${esc(t('settings.host'))}</span><span>${esc(creds?.hostName || '—')}${info.port ? ` :${info.port}` : ''}</span></div>

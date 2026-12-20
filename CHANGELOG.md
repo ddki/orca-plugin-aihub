@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — 2026-12-21
+
+- 修复“配置中继不生效”：面板「保存并连接」（原「保存密钥」）现在会同时保存上方中继地址、回退设置与输入的密钥，并立即重连；密钥框留空保留已有密钥，新增「清除密钥」按钮；网络设置表单支持回车保存。
+- 新增 `mobile.relay.configure` 原子处理器；保留 `mobile.relay.secret` 用于清除/兼容。
+- 修复中继重连竞态：`MobileServer.reconnectRelay()` 不再重复调用 `configure()` 与 `reconnect()`；`RelayClient` 的 `start`/`stop`/`reconnect` 通过操作队列串行化，避免并发停止/重启循环。
+- 回归测试：`mobile.relay.configure` 保存地址/回退/密钥、留空保留密钥、清除密钥；真实中继验证通过（22 个测试全部通过）。
+
 ## 1.0.0 — 2026-12-20
 
 首个版本：

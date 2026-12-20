@@ -172,8 +172,8 @@ PORT=8787 RELAY_SECRET='choose-a-long-random-secret' node relay/server.mjs
 
 桌面面板 → **网络（Network）**：
 - `中继服务器地址`（Relay server URL）填 `https://relay.example.com`（或 `http://host:8787`）；
-- `中继共享密钥`（Relay shared secret）填同一个 `RELAY_SECRET`（保存在 Orca 加密插件密钥中），点「保存密钥」；
-- 保存后服务会自动重连，配对链接/二维码自动改用 `https://relay.example.com/r/<instance>`。
+- `中继共享密钥`（Relay shared secret）填同一个 `RELAY_SECRET`（保存在 Orca 加密插件密钥中），点「保存并连接」——该按钮会同时保存上方中继地址、回退选项与密钥并立即重连；
+- 密钥框留空保存不会清除已有密钥，需要清除请点「清除密钥」；也可以只改地址后点「保存设置」，插件同样会自动重连。连接后配对链接/二维码自动改用 `https://relay.example.com/r/<instance>`。
 
 更详细的部署（HTTPS 反向代理、Cloudflare Tunnel、frpc、防火墙、冒烟测试）见 [docs/deployment.md](docs/deployment.md)。
 
@@ -214,7 +214,7 @@ Orca worker（trusted-worker）←→ 面板 (HTML，含内置状态标签) / �
 npm install
 npm run typecheck     # tsc --noEmit（0 错误）
 npm run validate      # orca plugin validate .
-npm run test          # orca plugin test .（21 个测试全部通过）
+npm run test          # orca plugin test .（22 个测试全部通过）
 npm run check         # orca plugin check .（清单与面板检查）
 ```
 

@@ -15,6 +15,10 @@ declare module 'orca' {
     'mobile.devices.revokeAll': { output: MobileSnapshot }
     'mobile.relay.reconnect': { output: MobileSnapshot }
     'mobile.relay.secret': { input: { value: string }; output: MobileSnapshot }
+    'mobile.relay.configure': {
+      input: { url: string; secret?: string; fallback?: boolean }
+      output: MobileSnapshot
+    }
     'mobile.selfCheck': {
       output: { ok: boolean; checks: { id: string; title: string; ok: boolean; detail: string }[] }
     }

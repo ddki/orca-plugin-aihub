@@ -64,8 +64,9 @@ $env:PORT='8787'; $env:RELAY_SECRET='replace-with-a-long-random-secret'; node re
 
 1. 打开 **AI-HUB Mobile → 网络（Network）**；
 2. `中继服务器地址`（Relay server URL）填中继根地址（如 `https://relay.example.com` 或 `http://host:8787`），保存；
-3. `中继共享密钥`（Relay shared secret）填与 `RELAY_SECRET` 相同的值并点「保存密钥」（Save secret）（保存到 Orca 加密插件 secrets，键名 `relaySecret`；留空保存即清除）；
-4. 保存后插件自动重连。`Relay` 状态变为 Connected，配对二维码/链接自动改用 `https://relay.example.com/r/<instance>`。
+3. `中继共享密钥`（Relay shared secret）填与 `RELAY_SECRET` 相同的值并点「保存并连接」（Save & connect）：该按钮会同时保存上方中继地址与回退设置、把密钥存入 Orca 加密插件 secrets（键名 `relaySecret`）并立即重连；
+4. 密钥输入框留空保存会保留已有密钥；需要清除请点「清除密钥」（Clear secret）。如果只修改了地址，也可以点表单底部「保存设置」——插件会检测到 `relayUrl`/`publicRelayFallback` 变化并自动重连；
+5. 连接成功后 `Relay` 状态变为 Connected，配对二维码/链接自动改用 `https://relay.example.com/r/<instance>`。
 
 如果先不配置 `RELAY_SECRET`，中继会在启动日志里提示 `relay secret: NOT set`，任何人都能向 `/relay/<instance>/pull` 注册/拉取，因此公网部署务必设置。
 

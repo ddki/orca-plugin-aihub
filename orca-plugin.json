@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "mobile",
   "name": "AI-HUB Mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AI-HUB mobile remote control for Orca: E2EE v2 pairing, LAN and relay tunnels, mobile web client, session chat, files, Git, plugins, automations, subagents and voice.",
   "author": {
     "name": "AI-HUB"
