@@ -127,7 +127,10 @@
 | 电脑通知（配对、需要输入、完成） | ✅ | host `notifications.show` |
 | 手机离线推送 | ➖ | 浏览器通知 + 页内 Toast；无 APNs/FCM/推送服务 |
 | 语音输入/语音笔记/多语音提供商 | 🟡 | 浏览器 `SpeechRecognition` 听写 + 语音文件上传到收件箱；无服务端 STT/TTS 提供商配置与 E2EE 语音流 |
-| 发送中英日韩界面 | ✅ | 移动端完整中英双语，语音听写语言可选 |
+| 界面语言（中文 / English） | ✅ | 桌面 HTML 面板、Components 状态面板、移动 PWA 全量中英双语；默认自动匹配电脑/设备语言，可手动切换并记住选择 |
+| 默认匹配电脑语言 | ✅ | HTML 面板读取 `window.orca.locale`（Orca 界面语言，实测 `zh`）；Components 面板读取 `env.locale`；worker/服务端通知、状态栏、命令结果、活动事件、诊断按系统语言输出；移动端跟随 `navigator.language` 并响应 `languagechange` |
+| 更多界面语言（日/韩等） | ➖ | 当前支持中文和 English；其他语言回退到 English。语音听写语言可选中文/English/日本語/한국어 |
+| 错误/诊断/扩展卡本地化 | ✅ | 移动端按错误码与诊断/功能 id 映射当前语言；服务器活动事件与诊断详情按电脑语言生成 |
 | 手机端二维码扫描 | 🟡 | 用手机相机扫描面板二维码打开链接自动配对；PWA 内无摄像头扫码器 |
 | 官方 AI-HUB iOS/Android App | ➖ | 不包含原生 App；提供响应式 PWA，并可配对官方 Orca Mobile App |
 | 远程电脑 | ✅ | 面板生成 `orca pair` 访问链接/二维码 |
@@ -143,3 +146,4 @@
 2. **移动客户端**：PWA（`/mobile/`）直接由插件服务，无需安装 App；另有官方 Orca Mobile 配对入口。
 3. **数据后端**：从 DSH 的 `webServer`/sessions/workspaces 服务改为 Orca host API + `orca` CLI + git/fs。
 4. **中继**：从参考的 WebSocket 多路复用中继改为零依赖 HTTP 长轮询中继，保留相同的 E2EE 协议、配对链接与 `X-Relay-Secret` 思路；代价是中继上不保留 SSE。
+5. **国际化**：新增独立的中英双语体系（`panel/i18n.js`、`mobile/i18n.js`、`src/shared/ui-i18n.ts`），默认跟随电脑/手机语言；Orca manifest 静态元数据（设置/命令标题）仍为英文。

@@ -11,6 +11,7 @@ import { ipv6Candidates, lanUrls } from './network'
 import { qrSvg } from './qr'
 import { fail, ok, asRecord, boolField, numberField, stringField, type RouteDef, type RouteContext } from './route-types'
 import { errorMessage } from './store'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 const KNOWLEDGE = [
   {
@@ -102,13 +103,21 @@ export const coreRoutes: RouteDef[] = [
       })
       if (outcome.ok) {
         ctx.server.log('info', `pairing request accepted from ${ip}`)
-        ctx.server.store.note('pairing', 'A new phone completed pairing', `${ip} · ${channel}`)
+        ctx.server.store.note(
+          'pairing',
+          uiText(systemUiLocale(), 'activity.phonePaired'),
+          `${ip} · ${channel}`
+        )
         ctx.server.broadcastEvent({
           type: 'device/paired',
           at: Date.now(),
           instanceId: ctx.server.store.identity.instanceId
         })
-        ctx.server.notifyUser('New phone paired', `A new device connected from ${ip}`)
+        const locale = systemUiLocale()
+        ctx.server.notifyUser(
+          uiText(locale, 'notify.pairedTitle'),
+          uiText(locale, 'notify.pairedBody', { ip })
+        )
         ctx.server.notifyState(0)
       } else {
         ctx.server.log('warn', `pairing rejected from ${ip}: ${String(outcome.body.code || outcome.body.error)}`)
@@ -185,7 +194,11 @@ export const coreRoutes: RouteDef[] = [
       const device = ctx.device
       ctx.server.pairing.revoke(device.id)
       ctx.server.broadcastEvent({ type: 'device/revoked', deviceId: device.id, at: Date.now() })
-      ctx.server.notifyUser('Phone unpaired', `${device.name} removed itself from this computer`)
+      const locale = systemUiLocale()
+      ctx.server.notifyUser(
+        uiText(locale, 'notify.revokedTitle'),
+        uiText(locale, 'notify.revokedBody', { name: device.name })
+      )
       ctx.server.notifyState(0)
       return ok({ revoked: true, deviceId: device.id })
     }
@@ -460,73 +473,84 @@ export const coreRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const checks: { id: string; title: string; ok: boolean; detail: string }[] = []
       const snapshot = ctx.server.snapshot()
+      const locale = systemUiLocale()
       checks.push({
         id: 'server',
-        title: 'Mobile server',
+        title: uiText(locale, 'diag.server.title'),
         ok: snapshot.server.running && Boolean(snapshot.server.port),
-        detail: snapshot.server.running ? `Listening on ${snapshot.server.host}:${snapshot.server.port}` : snapshot.server.error || 'not running'
+        detail: snapshot.server.running
+          ? uiText(locale, 'diag.server.listening', {
+              host: snapshot.server.host,
+              port: snapshot.server.port ?? '—'
+            })
+          : snapshot.server.error || uiText(locale, 'diag.server.notRunning')
       })
       try {
         const keys = e2ee.deriveSessionKeys(Buffer.alloc(32, 1))
         checks.push({
           id: 'e2ee',
-          title: 'Protocol v2 crypto',
+          title: uiText(locale, 'diag.e2ee.title'),
           ok: keys.up.length === 32 && keys.down.length === 32 && keys.sig.length === 32,
-          detail: 'AES-256-GCM / HKDF-SHA256 / HMAC-SHA256 ready'
+          detail: uiText(locale, 'diag.e2ee.ready')
         })
       } catch (error) {
-        checks.push({ id: 'e2ee', title: 'Protocol v2 crypto', ok: false, detail: errorMessage(error) })
+        checks.push({ id: 'e2ee', title: uiText(locale, 'diag.e2ee.title'), ok: false, detail: errorMessage(error) })
       }
       checks.push({
         id: 'storage',
-        title: 'Plugin storage',
+        title: uiText(locale, 'diag.storage.title'),
         ok: Boolean(ctx.server.store.identity.instanceId),
-        detail: `Instance ${ctx.server.store.identity.instanceId}; ${ctx.server.store.devices.length} device record(s)`
+        detail: uiText(locale, 'diag.storage.detail', {
+          instance: ctx.server.store.identity.instanceId,
+          devices: ctx.server.store.devices.length
+        })
       })
       try {
         fs.mkdirSync(ctx.server.store.inboxDir, { recursive: true })
         fs.accessSync(ctx.server.store.inboxDir, fs.constants.W_OK)
         checks.push({
           id: 'inbox',
-          title: 'Upload inbox',
+          title: uiText(locale, 'diag.inbox.title'),
           ok: true,
           detail: ctx.server.store.inboxDir
         })
       } catch (error) {
-        checks.push({ id: 'inbox', title: 'Upload inbox', ok: false, detail: errorMessage(error) })
+        checks.push({ id: 'inbox', title: uiText(locale, 'diag.inbox.title'), ok: false, detail: errorMessage(error) })
       }
       try {
         await ctx.server.backend.runCliJson(['status', '--json'], { timeoutMs: 5000 })
-        checks.push({ id: 'cli', title: 'Orca CLI', ok: true, detail: 'orca CLI answers' })
+        checks.push({ id: 'cli', title: uiText(locale, 'diag.cli.title'), ok: true, detail: uiText(locale, 'diag.cli.ok') })
       } catch (error) {
-        checks.push({ id: 'cli', title: 'Orca CLI', ok: false, detail: errorMessage(error) })
+        checks.push({ id: 'cli', title: uiText(locale, 'diag.cli.title'), ok: false, detail: errorMessage(error) })
       }
       checks.push({
         id: 'host-api',
-        title: 'Orca host API',
+        title: uiText(locale, 'diag.host-api.title'),
         ok: ctx.server.backend.hasHost('workspace.list'),
-        detail: ctx.server.backend.hasHost('workspace.list') ? 'workspace.list is available' : 'host API unavailable, using CLI fallback'
+        detail: ctx.server.backend.hasHost('workspace.list')
+          ? uiText(locale, 'diag.host.ok')
+          : uiText(locale, 'diag.host.fallback')
       })
       checks.push({
         id: 'relay',
-        title: 'Relay',
+        title: uiText(locale, 'diag.relay.title'),
         ok: !snapshot.settings.relayUrl || snapshot.relay.connected,
         detail: snapshot.settings.relayUrl
           ? snapshot.relay.connected
-            ? `connected to ${snapshot.relay.url}`
-            : snapshot.relay.lastError || 'configured but offline'
-          : 'not configured (LAN only)'
+            ? uiText(locale, 'diag.relay.connected', { url: snapshot.relay.url })
+            : snapshot.relay.lastError || uiText(locale, 'diag.relay.offline')
+          : uiText(locale, 'diag.relay.notConfigured')
       })
       checks.push({
         id: 'tunnel',
-        title: 'Automatic tunnel',
+        title: uiText(locale, 'diag.tunnel.title'),
         ok: snapshot.settings.tunnelProvider === 'off' || snapshot.tunnel.running,
         detail:
           snapshot.settings.tunnelProvider === 'off'
-            ? 'off'
+            ? uiText(locale, 'diag.tunnel.off')
             : snapshot.tunnel.running
-              ? snapshot.tunnel.url || 'running'
-              : snapshot.tunnel.error || 'not running'
+              ? snapshot.tunnel.url || uiText(locale, 'diag.tunnel.running')
+              : snapshot.tunnel.error || uiText(locale, 'diag.tunnel.notRunning')
       })
       return ok({ ok: checks.every((c) => c.ok || c.id === 'relay' || c.id === 'cli' || c.id === 'tunnel'), checks })
     }

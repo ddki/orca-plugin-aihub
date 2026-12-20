@@ -14,6 +14,7 @@ import {
   type RouteDef
 } from './route-types'
 import { errorMessage } from './store'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 type HttpError = Error & { status: number; code: string }
 
@@ -231,7 +232,11 @@ async function writeUploadedBuffer(
     await fs.promises.writeFile(target, input.buffer)
     const rel = relativePath(workspace.path, target)
     ctx.server.log('info', `uploaded ${input.name} to workspace ${workspace.name}/${rel} (${input.buffer.length} bytes)`)
-    ctx.server.store.note('files', `File uploaded to ${workspace.name}`, rel)
+    ctx.server.store.note(
+      'files',
+      uiText(systemUiLocale(), 'activity.fileUploadedWorkspace', { workspace: workspace.name }),
+      rel
+    )
     return {
       destination: 'workspace',
       workspaceId: workspace.id,
@@ -255,7 +260,7 @@ async function writeUploadedBuffer(
   ctx.server.store.inbox.push(file)
   await ctx.server.store.saveInbox()
   ctx.server.log('info', `uploaded ${file.name} to inbox (${file.size} bytes)`)
-  ctx.server.store.note('files', 'File uploaded to inbox', file.name)
+  ctx.server.store.note('files', uiText(systemUiLocale(), 'activity.fileUploadedInbox'), file.name)
   ctx.server.notifyState()
   return {
     destination: 'inbox',
@@ -601,7 +606,7 @@ export const fileRoutes: RouteDef[] = [
       }
       await fs.promises.rm(target, { recursive: boolField(body, 'recursive', true), force: false })
       ctx.server.log('warn', `file deleted in ${workspace.name}: ${rel}`)
-      ctx.server.store.note('files', `Deleted ${rel}`, workspace.name)
+      ctx.server.store.note('files', uiText(systemUiLocale(), 'activity.fileDeleted', { path: rel }), workspace.name)
       return ok({ deleted: true, path: rel })
     }
   },
@@ -972,7 +977,11 @@ export const fileRoutes: RouteDef[] = [
         })
         const hash = (await ctx.server.backend.execGit(workspace.path, ['rev-parse', 'HEAD'])).trim()
         ctx.server.log('info', `committed in ${workspace.name}: ${hash.slice(0, 8)} ${message.split('\n')[0]}`)
-        ctx.server.store.note('git', `Committed ${hash.slice(0, 8)}`, `${workspace.name} · ${message.split('\n')[0]}`)
+        ctx.server.store.note(
+          'git',
+          uiText(systemUiLocale(), 'activity.gitCommitted', { hash: hash.slice(0, 8) }),
+          `${workspace.name} · ${message.split('\n')[0]}`
+        )
         return ok({ committed: true, hash, stdout: stdout.trim() })
       } catch (error) {
         return fail(400, errorMessage(error), 'commit_failed')
@@ -1022,7 +1031,7 @@ export const fileRoutes: RouteDef[] = [
           env: { GIT_TERMINAL_PROMPT: '0' }
         })
         ctx.server.log('info', `pushed ${workspace.name}${branch ? ` (${branch})` : ''}`)
-        ctx.server.store.note('git', 'Pushed changes', workspace.name)
+        ctx.server.store.note('git', uiText(systemUiLocale(), 'activity.gitPushed'), workspace.name)
         return ok({ pushed: true, stdout: stdout.trim() })
       } catch (error) {
         return fail(400, errorMessage(error), 'push_failed')

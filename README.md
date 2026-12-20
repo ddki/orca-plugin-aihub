@@ -19,15 +19,24 @@
   <img src="assets/screenshots/mobile-models.png" alt="模型与账户" width="200" />
   <img src="assets/screenshots/mobile-settings.png" alt="设置" width="200" />
 </p>
+<p align="center">
+  <img src="assets/screenshots/mobile-pairing.png" alt="配对页面" width="200" />
+  <img src="assets/screenshots/mobile-extensions.png" alt="扩展能力" width="200" />
+  <img src="assets/screenshots/mobile-security.png" alt="设备与连接" width="200" />
+  <img src="assets/screenshots/mobile-about.png" alt="关于" width="200" />
+</p>
+
+> 截图来自中文 Windows 电脑的真实运行环境；插件默认自动匹配电脑/手机语言，因此截图中的界面为中文。
 
 ## 这是什么
 
 `mobile` 是一个 **Orca trusted-worker 插件**，包含：
 
-- **桌面主面板**（HTML frame）：配对二维码、配对链接、设备管理、网络/中继/隧道设置、官方 Orca Mobile 配对、远程电脑访问、活动与日志。
-- **原生状态面板**（Orca Components TSX）：侧边栏里的轻量状态、启停、重配对、设备列表。
+- **桌面主面板**（HTML frame）：配对二维码、配对链接、设备管理、网络/中继/隧道设置、官方 Orca Mobile 配对、远程电脑访问、活动与日志；默认跟随 Orca/电脑语言（中文/English），也可在面板右上角手动切换。
+- **原生状态面板**（Orca Components TSX）：侧边栏里的轻量状态、启停、重配对、设备列表；读取 `env.locale` 自动匹配电脑语言。
 - **移动服务**：LAN HTTP + 加密 SSE 服务，协议 v2 配对与 E2EE 请求/响应/SSE，设备凭据、吊销、过期、限流、重放防护。
 - **移动 Web 客户端**（响应式 PWA，离线可用纯 JS 加密）：手机浏览器打开配对链接即可获得完整移动端体验；即使手机通过普通 HTTP 局域网访问（无 `crypto.subtle`）也能端到端加密。
+- **国际化**：桌面面板、Components 状态面板、移动 Web 客户端均支持中文 / English；默认自动匹配电脑或手机语言，可手动切换并记住选择。
 - **自托管中继**：`relay/server.mjs`（零依赖 Node 长轮询反向隧道）+ 插件内的中继客户端，以及可选的 Cloudflare Quick Tunnel / frpc 自动拉起。
 - **官方 Orca 生态集成**：在面板中调用 `orca pair --mobile` 生成官方 Orca Mobile 的配对二维码并管理官方设备；调用 `orca pair` 生成“远程电脑”访问链接/二维码。
 
@@ -87,6 +96,15 @@
 - SSE 每帧独立加密（绑定路径、请求 ts/nonce 与帧序号）。
 - 桌面通知（配对、需要输入、完成）与浏览器通知；支持在设置中开启。
 
+### 语言与国际化
+- **桌面 HTML 面板**：默认 `自动（跟随电脑）`，读取 `window.orca.locale`（Orca 界面语言，默认随电脑语言），回退到浏览器语言；右上角可切换 自动 / 中文 / English，选择保存在面板本地存储。
+- **原生状态面板**：读取 Orca Components 的 `env.locale`，Orca 界面语言切换时自动重渲染（中文/English）。
+- **移动 Web 客户端**：首次访问默认 `自动`，跟随手机/浏览器语言（中文/English）；设置 → 外观 → 语言可切换 自动 / 中文 / English，并监听系统 `languagechange`。
+- **桌面通知、状态栏、命令结果、活动事件、服务器诊断**：worker 与服务端按电脑系统语言（`Intl` locale）输出中文或英文；移动端再按手机语言映射已知的诊断标题与功能卡。
+- **错误提示**：移动端将网络、配对、重放、时钟偏差、吊销/过期、文件过大等错误码映射为当前界面语言。
+
+> Orca 插件的 manifest 元数据（设置项标题、命令标题、插件描述）目前由 Orca 以固定字符串展示，不支持按语言切换；这部分保持英文，插件自身界面均已完成中英双语。
+
 ## 与 dsh-mobile-plugin 的对照
 
 完整逐项对照见 [docs/feature-matrix.md](docs/feature-matrix.md)。摘要：
@@ -137,7 +155,7 @@ orca plugin dev load . --approve ap1-...
 
 ### 官方 Orca Mobile 与远程电脑
 
-桌面面板 → **Remote & App**：
+桌面面板 → **远程与 App（Remote & App）**：
 - **Official Orca Mobile app**：点击生成二维码（调用 `orca pair --mobile`），用官方 iOS/Android Orca Mobile 扫码；可加载并吊销官方设备。
 - **Remote computer**：点击生成访问链接/二维码（调用 `orca pair`），在另一台电脑的 Orca 里粘贴或扫码，打开这台电脑的完整界面。
 
@@ -149,9 +167,9 @@ cd orca-plugin-aihub
 PORT=8787 RELAY_SECRET='choose-a-long-random-secret' node relay/server.mjs
 ```
 
-桌面面板 → **Network**：
-- `Relay server URL` 填 `https://relay.example.com`（或 `http://host:8787`）；
-- `Relay shared secret` 填同一个 `RELAY_SECRET`（保存在 Orca 加密插件密钥中）；
+桌面面板 → **网络（Network）**：
+- `中继服务器地址`（Relay server URL）填 `https://relay.example.com`（或 `http://host:8787`）；
+- `中继共享密钥`（Relay shared secret）填同一个 `RELAY_SECRET`（保存在 Orca 加密插件密钥中），点「保存密钥」；
 - 保存后服务会自动重连，配对链接/二维码自动改用 `https://relay.example.com/r/<instance>`。
 
 更详细的部署（HTTPS 反向代理、Cloudflare Tunnel、frpc、防火墙、冒烟测试）见 [docs/deployment.md](docs/deployment.md)。
@@ -193,7 +211,7 @@ Orca worker（trusted-worker）←→ 面板 (HTML + Components) / 状态栏 / �
 npm install
 npm run typecheck     # tsc --noEmit（0 错误）
 npm run validate      # orca plugin validate .
-npm run test          # orca plugin test .（18 个测试全部通过）
+npm run test          # orca plugin test .（23 个测试全部通过）
 npm run check         # orca plugin check .（Components 面板场景检查）
 ```
 
@@ -201,6 +219,7 @@ npm run check         # orca plugin check .（Components 面板场景检查）
 - `test/e2ee.test.ts`：与 `dsh-mobile-plugin` 向量逐字节比对、篡改/编码/压缩/配对形状。
 - `test/pairing.test.ts`：配对、票据一次性、旧协议退役、deny 策略、鉴权/吊销/过期。
 - `test/mobile-crypto.test.ts`：浏览器纯 JS 加密（AES-GCM/HKDF/HMAC）与同一份向量一致，配对链接解析。
+- `test/i18n.test.ts`：桌面面板/移动端/原生 UI 双语词典键覆盖检查、自动语言解析（电脑语言/手动覆盖）、翻译插值。
 - `test/server.test.ts`：真实 HTTP 服务器 + 真实 git 仓库 + 假 Orca 后端：配对、E2EE 请求/响应、列表信封、SSE 加密帧、会话/工作区/文件/上传收件箱/Git/自动化/插件审批/官方配对/吊销全部走一遍。
 - `test/panel-status.test.tsx`：Components 面板渲染与按钮交互。
 - `test/worker.test.ts`：worker 状态/设置/配对轮换/事件/钩子/自检，以及真实端口启停。
@@ -208,6 +227,7 @@ npm run check         # orca plugin check .（Components 面板场景检查）
 真实 Orca 1.4.316 环境验证：
 - 加载为开发插件后服务自动启动（51887 被占用时自动选择了 51888 并保存）。
 - Orca 内置浏览器在 iPhone 视口下完成真实配对、所有页面加载、文件新建/删除、设置切换、诊断、插件日志、修改连接地址、中继切换与轮询降级。
+- 真实 Orca 中确认面板语言默认解析为 `zh`（Orca locale 与系统语言一致）；移动端首次访问默认 `zh-CN`，设置页可在自动/中文/English 之间切换；中文诊断、活动、错误提示与配对页均已验证。
 - 通过独立中继 `relay/server.mjs` 完成配对、加密 GET/POST、SSE 降级验证：`node scripts/relay-smoke.mjs "<pairing link>"`。
 - 截图见 `assets/screenshots/`。
 
@@ -232,6 +252,7 @@ npm run check         # orca plugin check .（Components 面板场景检查）
 - 提交信息建议为规则生成，不调用模型。
 - 离线推送/设备 OTA/自更新/第三方移动扩展 SDK 未包含；更新由 Orca 插件管理器负责。
 - 二进制大文件预览通过 base64（上限 4MB 读取）；文件下载可复制/另存，不提供独立二进制下载接口。
+- Orca manifest 的设置项/命令标题仅英文（平台限制）；服务器技术日志保持英文，活动事件与通知已按电脑语言本地化。
 
 ## License 与致谢
 

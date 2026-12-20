@@ -113,3 +113,19 @@ test('status panel shows state and toggles the server', async () => {
   assert.deepEqual(view.refusals, [])
   await view.unmount()
 })
+
+test('status panel follows the Orca locale (zh-CN)', async () => {
+  const stopped = snapshot(false)
+  const host = mockHost({
+    settings: { enabled: false },
+    requests: { 'mobile.state': stopped }
+  })
+  const view = await mount(panel, { host, locale: 'zh-CN' })
+  assert.ok(view.find({ text: '已停止' }))
+  assert.ok(view.find({ text: '启动服务' }))
+  assert.ok(view.find({ text: /已配对设备/ }))
+  assert.ok(view.find({ text: /开启后即可接受手机连接/ }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})

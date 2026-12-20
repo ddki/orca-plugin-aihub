@@ -32,6 +32,7 @@ import { qrSvg } from './qr'
 import { asRecord, type RouteContext, type RouteDef } from './route-types'
 import { allRoutes } from './routes'
 import { errorMessage, type MobileStore } from './store'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 export interface RelayLike {
   status(): RelayStatus
@@ -195,7 +196,10 @@ export class MobileServer {
       this.store.stats.startedAt = Date.now()
       this.store.saveStats()
       this.log('info', `mobile server listening on ${host}:${this.port}`)
-      this.store.note('server', `Mobile server started on port ${this.port}`)
+      this.store.note(
+        'server',
+        uiText(systemUiLocale(), 'activity.serverStarted', { port: this.port ?? '—' })
+      )
       try {
         await this.relay?.start?.()
         await this.tunnel?.start?.()

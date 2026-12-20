@@ -62,9 +62,9 @@ $env:PORT='8787'; $env:RELAY_SECRET='replace-with-a-long-random-secret'; node re
 
 ### 4.2 在 Orca 面板配置
 
-1. 打开 **AI-HUB Mobile → Network**；
-2. `Relay server URL` 填中继根地址（如 `https://relay.example.com` 或 `http://host:8787`），保存；
-3. `Relay shared secret` 填与 `RELAY_SECRET` 相同的值并点 **Save secret**（保存到 Orca 加密插件 secrets，键名 `relaySecret`；留空保存即清除）；
+1. 打开 **AI-HUB Mobile → 网络（Network）**；
+2. `中继服务器地址`（Relay server URL）填中继根地址（如 `https://relay.example.com` 或 `http://host:8787`），保存；
+3. `中继共享密钥`（Relay shared secret）填与 `RELAY_SECRET` 相同的值并点「保存密钥」（Save secret）（保存到 Orca 加密插件 secrets，键名 `relaySecret`；留空保存即清除）；
 4. 保存后插件自动重连。`Relay` 状态变为 Connected，配对二维码/链接自动改用 `https://relay.example.com/r/<instance>`。
 
 如果先不配置 `RELAY_SECRET`，中继会在启动日志里提示 `relay secret: NOT set`，任何人都能向 `/relay/<instance>/pull` 注册/拉取，因此公网部署务必设置。
@@ -130,7 +130,7 @@ server {
 ## 5. Cloudflare Quick Tunnel（cloudflared）
 
 1. 安装 `cloudflared` 并确保在 PATH 中（或在面板填写绝对路径）。
-2. 面板 → Network → `Automatic tunnel` 选 `Cloudflare quick tunnel (cloudflared)`。
+2. 面板 → 网络（Network）→ `自动隧道`（Automatic tunnel）选 `Cloudflare 临时隧道（cloudflared）`。
 3. 保存后插件在移动服务启动时运行：
 
 ```sh
@@ -143,7 +143,7 @@ cloudflared tunnel --url http://127.0.0.1:<port> --no-autoupdate
 ## 6. frp（frpc）
 
 1. 准备 `frpc.toml` / `frpc.ini`，把本地端口指向移动服务端口（例如 `localPort = 51887`）。
-2. 面板 → Network → `Automatic tunnel` 选 `frp client (frpc)`，填写 `frpc` 可执行路径和配置文件路径。
+2. 面板 → 网络（Network）→ `自动隧道`（Automatic tunnel）选 `frp 客户端（frpc）`，填写 `frpc` 可执行路径和配置文件路径。
 3. 保存后插件启动 `frpc -c <config>`；frpc 日志会写入插件日志（前缀 `[frpc]`）。
 4. 公网地址由你的 frpc 配置决定；`Public URL` 不会自动推断（保持为空，手动用你的域名/端口配置配对地址或填写 `serverName` 供识别）。建议同时配置 `relayUrl` 或直接让手机访问映射后的域名。
 
@@ -155,7 +155,7 @@ cloudflared tunnel --url http://127.0.0.1:<port> --no-autoupdate
 
 ## 8. 验证与自检
 
-面板 → Overview → **Run self-check** 或移动端「更多 → 活动与日志 → 诊断 → 运行诊断」，检查：
+面板 → 概览（Overview）→ **运行自检**（Run self-check）或移动端「更多 → 活动与日志 → 诊断 → 运行诊断」，检查：
 
 - Mobile server（端口/监听）
 - Protocol v2 crypto（派生密钥长度）

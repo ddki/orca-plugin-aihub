@@ -1,6 +1,6 @@
 // AI-HUB Mobile web client: pairing, sessions/chat, workspaces, files, git and more.
 import { MobileClient, MobileApiError, parsePairLink, pairWithPayload } from './crypto.js'
-import { t, setLanguage } from './i18n.js'
+import { hasKey, t, setLanguage } from './i18n.js'
 import {
   esc,
   icon,
@@ -157,6 +157,58 @@ function resolvedLang() {
   return (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en'
 }
 
+const ERROR_KEYS = {
+  'device-revoked': 'error.revoked',
+  'device-expired': 'error.expired',
+  'unauthorized': 'error.unauthorized',
+  'network_error': 'error.network',
+  'bad_pair_link': 'error.badPairLink',
+  'pair_failed': 'error.pairFailed',
+  'pairing-disabled': 'error.pairDisabled',
+  'relay_timeout': 'error.relayTimeout',
+  'relay_stream_unsupported': 'error.streamUnsupported',
+  'stream_unsupported': 'error.streamUnsupported',
+  'e2ee-clock-skew': 'error.clockSkew',
+  'e2ee-bad-signature': 'error.badSignature',
+  'e2ee-replay': 'error.replay',
+  'too_large': 'error.tooLarge',
+  'decrypt_failed': 'error.decrypt',
+  'bad_response': 'error.badResponse'
+}
+
+function localizeError(error, fallbackKey = 'common.error') {
+  const code = error?.code
+  if (code && ERROR_KEYS[code]) return t(ERROR_KEYS[code])
+  const message = String(error?.message || '')
+  if (/^Paste a pairing link/i.test(message)) return t('error.noPairLink')
+  if (/pairing link/i.test(message)) return t('error.badPairLink')
+  if (/relay in time|relay.*timeout/i.test(message)) return t('error.relayTimeout')
+  if (/cannot reach|connection failed|stream connection failed/i.test(message)) return t('error.cannotReach')
+  if (/decrypt/i.test(message)) return t('error.decrypt')
+  if (/revoked/i.test(message)) return t('error.revoked')
+  if (/expired/i.test(message)) return t('error.expired')
+  return message || t(fallbackKey)
+}
+
+function countText(oneKey, manyKey, n) {
+  return t(n === 1 ? oneKey : manyKey, { n })
+}
+
+function featureCardText(card) {
+  const id = card.id || card.name
+  const titleKey = `feature.${id}.title`
+  const descKey = `feature.${id}.description`
+  return {
+    title: hasKey(titleKey) ? t(titleKey) : card.title || card.name || id,
+    description: hasKey(descKey) ? t(descKey) : card.description || ''
+  }
+}
+
+function diagTitle(check) {
+  const key = `diag.${check.id}.title`
+  return hasKey(key) ? t(key) : check.title
+}
+
 function applyAppearance() {
   setLanguage(resolvedLang())
   const prefersLight = window.matchMedia?.('(prefers-color-scheme: light)').matches
@@ -169,6 +221,12 @@ function applyAppearance() {
 
 window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => {
   if (settings.theme === 'system') applyAppearance()
+})
+
+window.addEventListener('languagechange', () => {
+  if (settings.lang === 'zh' || settings.lang === 'en') return
+  applyAppearance()
+  if (client && creds) render()
 })
 
 function parseRoute(hash) {
@@ -227,10 +285,10 @@ function initClient() {
     renderAuth({
       error:
         error.code === 'device-revoked'
-          ? 'This phone was revoked on the computer. Scan a new pairing QR.'
+          ? t('auth.revoked')
           : error.code === 'device-expired'
-            ? 'This device credential expired. Scan a new pairing QR.'
-            : 'Authentication failed. Scan a new pairing QR.'
+            ? t('auth.expired')
+            : t('auth.failed')
     })
   }
 }
@@ -262,10 +320,10 @@ function authScreenHTML({ pairing = false, error = null, link = '' } = {}) {
           </button>
         </form>
         <div class="auth-feature-grid">
-          <div class="auth-feature"><b>E2EE v2</b>AES-256-GCM + HMAC-SHA256</div>
-          <div class="auth-feature"><b>${esc(t('nav.sessions'))} / ${esc(t('nav.files'))}</b>Chat, workspaces, Git, uploads</div>
-          <div class="auth-feature"><b>${esc(t('automations.title'))}</b>Schedules, plugins, accounts</div>
-          <div class="auth-feature"><b>LAN / Relay</b>No public IP required</div>
+          <div class="auth-feature"><b>E2EE v2</b>${esc(t('auth.featureE2eeDesc'))}</div>
+          <div class="auth-feature"><b>${esc(t('nav.sessions'))} / ${esc(t('nav.files'))}</b>${esc(t('auth.featureSessionsDesc'))}</div>
+          <div class="auth-feature"><b>${esc(t('automations.title'))}</b>${esc(t('auth.featureAutomationsDesc'))}</div>
+          <div class="auth-feature"><b>${esc(t('auth.featureNetworkTitle'))}</b>${esc(t('auth.featureNetworkDesc'))}</div>
         </div>
         <div class="auth-foot">
           <span>${esc(t('auth.manualHint'))}</span>
@@ -310,7 +368,7 @@ async function pairFromLink(link) {
     await onRouteEnter()
     startRealtime()
   } catch (error) {
-    const message = error instanceof MobileApiError ? error.message : error?.message || String(error)
+    const message = localizeError(error)
     if (hadSession || (creds && client)) {
       toast(message, 'error')
       if (location.hash.startsWith('#pair=')) history.replaceState(null, '', '#/sessions')
@@ -333,7 +391,7 @@ function markOnline() {
 }
 
 function markOffline(error) {
-  connection.error = error?.message || error || null
+  connection.error = error instanceof Error ? localizeError(error) : error || null
   if (navigator.onLine === false) {
     connection.status = 'offline'
   } else if (connection.status === 'online') {
@@ -479,10 +537,16 @@ function handleEvent(frame) {
       if (route.name === 'sessions' || route.name === 'more') render()
       if (previous !== frame.state) {
         if (frame.state === 'blocked' || frame.state === 'waiting') {
-          notifyUser(t('common.blocked'), `${frame.title || 'Agent'} · ${frame.state}`)
+          notifyUser(
+            t('common.blocked'),
+            `${frame.title || t('sessions.agentFallback')} · ${t(stateMeta(frame.state).labelKey)}`
+          )
           if (route.name === 'sessions') void loadSessions({ quiet: true })
         } else if (frame.state === 'done' && previous && previous !== 'done') {
-          notifyUser(t('common.done'), `${frame.title || 'Agent'} finished its turn`)
+          notifyUser(
+            t('common.done'),
+            t('notify.agentFinished', { title: frame.title || t('sessions.agentFallback') })
+          )
           if (route.name === 'sessions') void loadSessions({ quiet: true })
         }
       }
@@ -550,15 +614,15 @@ function showApprovalModal(approval) {
     body: `
       <p class="sub" style="margin:0">${esc(approval.agent || 'Agent')} · ${esc(relativeTime(approval.createdAt, t))}</p>
       <pre class="code-view" style="max-height:36vh">${esc(approval.inputSummary || '')}</pre>
-      <div class="callout warning">Approval requests let the phone decide within Orca's 2-second hook window. The desktop still shows Orca's own prompt.</div>`,
+      <div class="callout warning">${esc(t('chat.approvalHint'))}</div>`,
     footer: `<button class="btn danger" data-approval-deny>${esc(t('security.revoke'))}</button><button class="btn success" data-approval-allow>${esc(t('common.confirm'))}</button>`,
     onMount(modal, close) {
       const respond = async (approved) => {
         try {
           await client.post('/approval/respond', { id: approval.id, approved })
-          toast(approved ? 'Approved' : 'Denied', approved ? 'success' : '')
+          toast(approved ? t('chat.approved') : t('chat.denied'), approved ? 'success' : '')
         } catch (error) {
-          toast(error.message || t('common.error'), 'error')
+          toast(localizeError(error), 'error')
         } finally {
           ui.pendingApprovals = ui.pendingApprovals.filter((a) => a.id !== approval.id)
           ui.approvalShown = null
@@ -936,7 +1000,7 @@ function renderSessions() {
   return `<main class="page">
     ${pageHead(
       t('sessions.title'),
-      `${counts.all} session${counts.all === 1 ? '' : 's'}${counts.working ? ` · ${counts.working} ${t('common.working').toLowerCase()}` : ''}`,
+      `${countText('sessions.countOne', 'sessions.countMany', counts.all)}${counts.working ? t('sessions.workingSuffix', { n: counts.working }) : ''}`,
       `<button class="btn primary" data-action="new-session">${icon('plus')}${esc(t('sessions.new'))}</button>`
     )}
     <div class="search-box">${icon('search')}<input id="sessions-search" type="search" value="${esc(ui.sessionsQuery)}" placeholder="${esc(t('sessions.searchPlaceholder'))}" autocomplete="off" data-input="sessions-query" /></div>
@@ -958,7 +1022,7 @@ function renderSessions() {
                   <div class="session-main">
                     <div class="session-top">
                       <span class="state-dot ${meta.dot}"></span>
-                      <span class="session-title">${esc(session.title || 'Untitled session')}</span>
+                      <span class="session-title">${esc(session.title || t('sessions.untitled'))}</span>
                       ${pill(t(meta.labelKey), meta.tone)}
                     </div>
                     <div class="session-meta">
@@ -1014,7 +1078,7 @@ async function openNewSessionModal(workspacePreset = '') {
       data.workspaces = result
       workspaces = result.workspaces
     } catch (error) {
-      toast(error.message || t('common.error'), 'error')
+      toast(localizeError(error), 'error')
       return
     }
   }
@@ -1060,7 +1124,7 @@ async function openNewSessionModal(workspacePreset = '') {
           navigate('sessions')
           setTimeout(() => void loadSessions({ quiet: true }), 900)
         } catch (error) {
-          toast(error.message || t('common.error'), 'error')
+          toast(localizeError(error), 'error')
           button.disabled = false
           button.textContent = t('sessions.create')
         }
@@ -1093,21 +1157,21 @@ function renderChat() {
         return
       }
       items.push(`<div class="msg ${role}">
-        <div class="msg-role">${esc(role === 'user' ? 'You' : session.agent || 'agent')}</div>
+        <div class="msg-role">${esc(role === 'user' ? t('chat.roleYou') : session.agent || 'agent')}</div>
         <div class="msg-bubble"><div class="md">${role === 'user' ? esc(entry.text || '').replace(/\n/g, '<br/>') : renderMarkdown(entry.text || '')}</div></div>
       </div>`)
     } else if (entry.kind === 'tool') {
-      items.push(`<div class="msg-tool">${icon('terminal')}<span>${esc(entry.name || 'tool')}</span><span class="tool-state ${esc(entry.state || '')}">${esc(entry.state || 'unknown')}</span></div>`)
+      items.push(`<div class="msg-tool">${icon('terminal')}<span>${esc(entry.name || 'tool')}</span><span class="tool-state ${esc(entry.state || '')}">${esc(entry.state || t('chat.toolStateUnknown'))}</span></div>`)
     } else if (entry && entry.raw) {
       const text = typeof entry.raw === 'string' ? entry.raw : JSON.stringify(entry.raw)
       items.push(`<div class="msg-tool"><span>${esc(text.slice(0, 400))}</span></div>`)
     }
   })
   for (const item of pending) {
-    items.push(`<div class="msg user pending"><div class="msg-role">You · ${esc(t('chat.send'))}</div><div class="msg-bubble"><div class="md">${esc(item.text).replace(/\n/g, '<br/>')}</div></div></div>`)
+    items.push(`<div class="msg user pending"><div class="msg-role">${esc(t('chat.roleYou'))} · ${esc(t('chat.send'))}</div><div class="msg-bubble"><div class="md">${esc(item.text).replace(/\n/g, '<br/>')}</div></div></div>`)
   }
   for (const item of queued) {
-    items.push(`<div class="msg user pending"><div class="msg-role">You · ${esc(t('common.offline'))}</div><div class="msg-bubble"><div class="md">${esc(item.text).replace(/\n/g, '<br/>')}</div></div></div>`)
+    items.push(`<div class="msg user pending"><div class="msg-role">${esc(t('chat.roleYou'))} · ${esc(t('common.offline'))}</div><div class="msg-bubble"><div class="md">${esc(item.text).replace(/\n/g, '<br/>')}</div></div></div>`)
   }
   return `<main class="page chat-page">
     <div class="chat-shell">
@@ -1246,7 +1310,7 @@ async function sendChat() {
       render()
     } else {
       ui.composer = text.replace(attachmentText, '')
-      toast(error.message || t('common.error'), 'error')
+      toast(localizeError(error), 'error')
       render()
     }
   }
@@ -1270,7 +1334,7 @@ async function flushOfflineQueue() {
       }
       ui.offlineQueue.shift()
       saveQueue()
-      toast(error.message || t('common.error'), 'error')
+      toast(localizeError(error), 'error')
     }
   }
   if (sent) {
@@ -1295,7 +1359,7 @@ async function renameChat() {
     toast(t('toast.saved'), 'success')
     render()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -1307,7 +1371,7 @@ async function stopChat() {
     toast(t('chat.stop'), 'success')
     await pollChat()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -1315,7 +1379,7 @@ async function uploadChatAttachment(file) {
   if (!client || !file) return
   const workspaceId = data.chat?.session?.workspaceId
   if (!workspaceId) {
-    toast('This session has no local workspace to attach files to.', 'error')
+    toast(t('chat.noLocalWorkspace'), 'error')
     return
   }
   ui.attachUploading = true
@@ -1332,7 +1396,7 @@ async function uploadChatAttachment(file) {
     ui.attach = { name: uploaded.name || file.name, path: uploaded.path || uploaded.name }
     toast(t('chat.attached', { name: ui.attach.name }), 'success')
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   } finally {
     ui.attachUploading = false
     render()
@@ -1375,7 +1439,12 @@ function toggleVoice() {
     }
     recognition.onerror = (event) => {
       if (event.error && event.error !== 'aborted' && event.error !== 'no-speech') {
-        toast(event.error === 'not-allowed' ? 'Microphone permission was denied.' : `Voice: ${event.error}`, 'error')
+        toast(
+          event.error === 'not-allowed'
+            ? t('chat.voiceDenied')
+            : t('chat.voiceError', { error: event.error }),
+          'error'
+        )
       }
     }
     recognition.onend = () => {
@@ -1397,7 +1466,7 @@ function toggleVoice() {
     }
     toast(t('chat.voiceListening'))
   } catch (error) {
-    toast(error.message || t('chat.voiceUnsupported'), 'error')
+    toast(localizeError(error, 'chat.voiceUnsupported'), 'error')
   }
 }
 
@@ -1414,7 +1483,7 @@ function renderWorkspaces() {
   return `<main class="page">
     ${pageHead(
       t('workspaces.title'),
-      `${all.length} workspace${all.length === 1 ? '' : 's'}`,
+      countText('workspaces.countOne', 'workspaces.countMany', all.length),
       `<button class="btn primary" data-action="new-workspace">${icon('plus')}${esc(t('workspaces.new'))}</button>`
     )}
     <div class="search-box">${icon('search')}<input id="ws-search" type="search" value="${esc(ui.wsQuery)}" placeholder="${esc(t('workspaces.searchPlaceholder'))}" autocomplete="off" data-input="ws-query" /></div>
@@ -1485,7 +1554,7 @@ async function openNewWorkspaceModal() {
       data.projects = result
       projects = result.projects
     } catch (error) {
-      toast(error.message || t('common.error'), 'error')
+      toast(localizeError(error), 'error')
       return
     }
   }
@@ -1496,7 +1565,7 @@ async function openNewWorkspaceModal() {
         projects.length
           ? `<div class="field"><label for="new-ws-project">${esc(t('workspaces.project'))}</label>
               <select id="new-ws-project" class="select">${projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.kind ? ` · ${esc(p.kind)}` : ''}</option>`).join('')}</select></div>`
-          : `<div class="callout warning">No projects found. Add a project in Orca desktop first.</div>`
+          : `<div class="callout warning">${esc(t('workspaces.noProjects'))}</div>`
       }
       <div class="field"><label for="new-ws-name">${esc(t('workspaces.name'))}</label>
         <input id="new-ws-name" class="input" placeholder="${esc(t('workspaces.namePlaceholder'))}" autocomplete="off" /></div>
@@ -1523,7 +1592,7 @@ async function openNewWorkspaceModal() {
           toast(t('workspaces.created'), 'success')
           await loadWorkspaces()
         } catch (error) {
-          toast(error.message || t('common.error'), 'error')
+          toast(localizeError(error), 'error')
           button.disabled = false
           button.textContent = t('common.create')
         }
@@ -1545,7 +1614,7 @@ async function renameWorkspaceById(id, currentName) {
     toast(t('toast.saved'), 'success')
     await loadWorkspaces({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -1556,7 +1625,7 @@ async function deleteWorkspaceById(id, name) {
     toast(t('workspaces.deleted'), 'success')
     await loadWorkspaces({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -1620,7 +1689,7 @@ function renderFiles() {
               </div>`
             )
             .join('')}</div>
-          ${files.truncated ? `<div class="callout warning">Showing the first 500 entries.</div>` : ''}`
+          ${files.truncated ? `<div class="callout warning">${esc(t('files.truncated'))}</div>` : ''}`
         : emptyBlock('folder', t('files.empty'), '', `<button class="btn primary" data-action="file-upload-click">${icon('upload')}${esc(t('files.upload'))}</button>`)
     }
     <div class="row wrap">
@@ -1759,7 +1828,7 @@ async function openFile(path) {
     ui.fileView = result
     render()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -1773,7 +1842,7 @@ async function uploadFilesToWorkspace(fileList) {
       await client.uploadFile(file, { workspaceId: ws, dir })
       uploaded += 1
     } catch (error) {
-      toast(`${file.name}: ${error.message || t('common.error')}`, 'error')
+      toast(`${file.name}: ${localizeError(error)}`, 'error')
     }
   }
   if (uploaded) {
@@ -1791,7 +1860,7 @@ async function uploadFilesToInbox(fileList) {
       await client.uploadFile(file, { kind: 'inbox' })
       uploaded += 1
     } catch (error) {
-      toast(`${file.name}: ${error.message || t('common.error')}`, 'error')
+      toast(`${file.name}: ${localizeError(error)}`, 'error')
     }
   }
   if (uploaded) {
@@ -1823,7 +1892,7 @@ async function editFileInModal() {
           ui.fileView = await client.get(`/file/read?workspaceId=${encodeURIComponent(ws)}&path=${encodeURIComponent(file.path)}`)
           render()
         } catch (error) {
-          toast(error.message || t('common.error'), 'error')
+          toast(localizeError(error), 'error')
           button.disabled = false
           button.textContent = t('files.save')
         }
@@ -2022,7 +2091,7 @@ async function openGitDiff(path, staged) {
       footer: `<button class="btn ghost" data-modal-close>${esc(t('common.close'))}</button>`
     })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2037,7 +2106,7 @@ async function openCommitShow(hash) {
       footer: `<button class="btn ghost" data-modal-close>${esc(t('common.close'))}</button>`
     })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2058,7 +2127,7 @@ async function gitCommit() {
     toast(t('git.committed', { hash: String(result.hash || '').slice(0, 8) }), 'success')
     await loadGit()
   } catch (error) {
-    toast(error.message || t('git.commitError'), 'error')
+    toast(localizeError(error, 'git.commitError'), 'error')
   }
 }
 
@@ -2075,7 +2144,7 @@ async function gitSuggest() {
     ui.gitCommitMessage = result.message || ''
     render()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
     if (button) {
       button.disabled = false
       button.innerHTML = `${icon('spark')}${esc(t('git.suggest'))}`
@@ -2092,7 +2161,7 @@ async function gitPush() {
     toast(t('git.pushed'), 'success')
     await loadGit({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2103,7 +2172,7 @@ async function gitCheckout(branch) {
     toast(t('git.checkout'), 'success')
     await loadGit()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2120,7 +2189,7 @@ async function gitNewBranch() {
     toast(t('git.createBranch'), 'success')
     await loadGit()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2209,10 +2278,10 @@ async function openAutomationModal(existing = null) {
       <div class="field"><label for="auto-preset">${esc(t('automations.preset'))}</label>
         <select id="auto-preset" class="select">
           <option value="">${esc(t('automations.customSchedule'))}</option>
-          ${presets.map((preset) => `<option value="${esc(preset.schedule)}">${esc(preset.label)}</option>`).join('')}
+          ${presets.map((preset) => `<option value="${esc(preset.schedule)}">${esc(hasKey(`schedule.preset.${preset.id}`) ? t(`schedule.preset.${preset.id}`) : preset.label)}</option>`).join('')}
         </select></div>
       <div class="field"><label for="auto-schedule">${esc(t('automations.schedule'))}</label><input id="auto-schedule" class="input mono" value="${esc(value.schedule || '')}" placeholder="${esc(t('automations.schedulePlaceholder'))}" /></div>
-      <div class="field"><label for="auto-tz">${esc(t('automations.timezone'))} <span class="muted">(${esc(t('common.optional'))})</span></label><input id="auto-tz" class="input" value="${esc(value.timezone || '')}" placeholder="local" /></div>
+      <div class="field"><label for="auto-tz">${esc(t('automations.timezone'))} <span class="muted">(${esc(t('common.optional'))})</span></label><input id="auto-tz" class="input" value="${esc(value.timezone || '')}" placeholder="${esc(t('automations.timezonePlaceholder'))}" /></div>
       <div class="switch-row"><div><strong>${esc(t('automations.enabled'))}</strong></div><label class="switch"><input id="auto-enabled" type="checkbox" ${value.enabled === false ? '' : 'checked'} /><span></span></label></div>`,
     footer: `<button class="btn ghost" data-modal-close>${esc(t('common.cancel'))}</button><button class="btn primary" id="auto-save">${esc(t('automations.save'))}</button>`,
     onMount(modal, close) {
@@ -2232,7 +2301,7 @@ async function openAutomationModal(existing = null) {
           enabled: modal.querySelector('#auto-enabled').checked
         }
         if (!payload.name || !payload.prompt || !payload.schedule) {
-          toast('Name, prompt and schedule are required.', 'error')
+          toast(t('automations.required'), 'error')
           return
         }
         button.disabled = true
@@ -2248,7 +2317,7 @@ async function openAutomationModal(existing = null) {
           close()
           await loadAutomations()
         } catch (error) {
-          toast(error.message || t('common.error'), 'error')
+          toast(localizeError(error), 'error')
           button.disabled = false
           button.textContent = t('automations.save')
         }
@@ -2263,7 +2332,7 @@ async function automationToggle(id, enabled) {
     toast(enabled ? t('automations.paused') : t('automations.resumed'), 'success')
     await loadAutomations({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2272,7 +2341,7 @@ async function automationRun(id) {
     await client.post('/schedule/run', { id })
     toast(t('automations.running'), 'success')
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2283,7 +2352,7 @@ async function automationDelete(id, name) {
     toast(t('toast.deleted'), 'success')
     await loadAutomations()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2297,7 +2366,7 @@ function renderPlugins() {
   return `<main class="page">
     ${pageHead(
       t('plugins.title'),
-      `${plugins.length} installed`,
+      t('plugins.installedCount', { n: plugins.length }),
       `<button class="btn sm soft" data-action="plugin-update-all">${icon('refresh')}${esc(t('plugins.updateAll'))}</button>
        <button class="btn sm ghost" data-action="plugins-refresh">${icon('refresh')}${esc(t('common.refresh'))}</button>`
     )}
@@ -2325,7 +2394,7 @@ function renderPlugins() {
           <input id="plugin-ref" class="input" value="${esc(ui.pluginRef || '')}" placeholder="${esc(t('plugins.refPlaceholder'))}" autocomplete="off" data-input="plugin-ref" /></div>
         <div class="field grow" style="min-width:180px"><label for="plugin-catalog">${esc(t('plugins.catalog'))}</label>
           <select id="plugin-catalog" class="select" data-change="plugin-catalog">
-            <option value="">Auto</option>
+            <option value="">${esc(t('plugins.autoCatalog'))}</option>
             ${catalogs.map((c) => `<option value="${esc(c.id)}" ${ui.pluginCatalog === c.id ? 'selected' : ''}>${esc(c.name || c.id)}</option>`).join('')}
           </select></div>
       </div>
@@ -2374,7 +2443,7 @@ function renderPlugins() {
     </section>
     <section class="card">
       <div class="card-head"><h3>${esc(t('plugins.catalogs'))}</h3></div>
-      ${catalogs.length ? `<div class="meta-line">${catalogs.map((c) => `<span class="tag">${esc(c.name || c.id)}</span>`).join('')}</div>` : `<div class="sub">No catalogs configured in Orca.</div>`}
+      ${catalogs.length ? `<div class="meta-line">${catalogs.map((c) => `<span class="tag">${esc(c.name || c.id)}</span>`).join('')}</div>` : `<div class="sub">${esc(t('plugins.noCatalogs'))}</div>`}
     </section>
   </main>`
 }
@@ -2433,12 +2502,12 @@ async function installPlugin(approve) {
         ref: payload.ref,
         catalog: payload.catalog,
         fingerprint,
-        message: error.message || t('plugins.approvalHint')
+        message: localizeError(error, 'plugins.approvalHint')
       }
       render()
       toast(t('toast.installApproval'))
     } else {
-      toast(error.message || t('common.error'), 'error')
+      toast(localizeError(error), 'error')
       render()
     }
   }
@@ -2458,7 +2527,7 @@ async function pluginAction(name, pluginKey, extra = {}) {
     toast(t('plugins.actionDone', { action: t(name === 'enable' ? 'plugins.enable' : name === 'disable' ? 'plugins.disable' : name) }), 'success')
     await loadPlugins()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2468,11 +2537,11 @@ async function showPluginLogs(pluginKey) {
     const logs = typeof result.logs === 'string' ? result.logs : JSON.stringify(result.logs || '', null, 2)
     openModal({
       title: `${t('plugins.logsTitle')} · ${pluginKey}`,
-      body: `<pre class="log-box">${esc(logs || 'No log lines.')}</pre>`,
+      body: `<pre class="log-box">${esc(logs || t('plugins.noLogs'))}</pre>`,
       footer: `<button class="btn ghost" data-modal-close>${esc(t('common.close'))}</button>`
     })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2484,7 +2553,7 @@ function renderModels() {
   return `<main class="page">
     ${pageHead(
       t('models.title'),
-      `${models.length} agent catalog${models.length === 1 ? '' : 's'}`,
+      countText('models.catalogCountOne', 'models.catalogCountMany', models.length),
       `<button class="btn sm ghost" data-action="models-refresh">${icon('refresh')}${esc(t('common.refresh'))}</button>`
     )}
     <section class="stack">
@@ -2496,7 +2565,7 @@ function renderModels() {
                 (entry) => `<div class="model-agent">
                   <div class="model-agent-head">
                     <strong>${esc(entry.agent || 'agent')}</strong>
-                    <div class="row" style="gap:6px">${entry.origin ? `<span class="tag">${esc(entry.origin)}</span>` : ''}${entry.error ? pill(t('common.error'), 'warning') : pill(`${(entry.models || []).length} models`, 'accent')}</div>
+                    <div class="row" style="gap:6px">${entry.origin ? `<span class="tag">${esc(entry.origin)}</span>` : ''}${entry.error ? pill(t('common.error'), 'warning') : pill(t('models.modelCount', { n: (entry.models || []).length }), 'accent')}</div>
                   </div>
                   ${
                     entry.error
@@ -2529,7 +2598,7 @@ function renderModels() {
                 return `<div class="model-agent">
                   <div class="model-agent-head">
                     <strong>${esc(provider.provider)}</strong>
-                    ${providerAccounts.length ? pill(`${providerAccounts.length} account${providerAccounts.length === 1 ? '' : 's'}`, 'accent') : pill(t('models.noAccounts'), '')}
+                    ${providerAccounts.length ? pill(countText('models.accountCountOne', 'models.accountCountMany', providerAccounts.length), 'accent') : pill(t('models.noAccounts'), '')}
                   </div>
                   ${
                     providerAccounts.length
@@ -2579,7 +2648,7 @@ async function switchAccount(agent, account) {
     toast(t('models.switched'), 'success')
     await loadModels({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2656,7 +2725,7 @@ async function subagentPrompt(id, terminalId) {
     })
     toast(t('subagents.sent'), 'success')
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2667,7 +2736,7 @@ async function subagentInterrupt(id, terminalId) {
     toast(t('subagents.interrupted'), 'success')
     await loadSubagents({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2684,17 +2753,18 @@ function renderExtensions() {
     ${
       cards.length
         ? `<div class="stack">${cards
-            .map(
-              (card) => `<div class="card tight">
+            .map((card) => {
+              const label = featureCardText(card)
+              return `<div class="card tight">
                 <div class="row between" style="align-items:flex-start">
                   <div class="grow">
-                    <strong style="font-size:13.5px;display:block">${esc(card.title || card.name || card.id)}</strong>
-                    <span class="sub">${esc(card.description || '')}</span>
+                    <strong style="font-size:13.5px;display:block">${esc(label.title)}</strong>
+                    <span class="sub">${esc(label.description)}</span>
                   </div>
                   ${pill(card.status === 'ready' ? t('extensions.ready') : card.status === 'partial' ? t('extensions.partial') : t('extensions.off'), card.status === 'ready' ? 'success' : card.status === 'partial' ? 'warning' : '')}
                 </div>
               </div>`
-            )
+            })
             .join('')}</div>`
         : emptyBlock('puzzle', t('extensions.empty'))
     }
@@ -2744,7 +2814,7 @@ function renderActivity() {
       ui.activityTab === 'logs'
         ? `<section class="card">
             <div class="card-head">
-              <div><h3>${esc(t('activity.serverLogs'))}</h3><p class="sub">${logs.length} lines</p></div>
+              <div><h3>${esc(t('activity.serverLogs'))}</h3><p class="sub">${esc(t('activity.lines', { n: logs.length }))}</p></div>
               <button class="btn sm danger" data-action="activity-clear-logs">${icon('trash')}${esc(t('activity.clearLogs'))}</button>
             </div>
             ${logs.length ? `<div class="log-box">${esc(logs.map((line) => `${formatClock(line.at)} [${line.level}] ${line.message}`).join('\n'))}</div>` : emptyBlock('file', t('activity.empty'))}
@@ -2761,11 +2831,11 @@ function renderActivity() {
                       .map(
                         (check) => `<div class="check-row">
                           <span class="check-icon ${check.ok ? '' : 'bad'}">${check.ok ? '✓' : '!'}</span>
-                          <div class="check-main"><strong>${esc(check.title)}</strong><small>${esc(check.detail)}</small></div>
+                          <div class="check-main"><strong>${esc(diagTitle(check))}</strong><small>${esc(check.detail)}</small></div>
                         </div>`
                       )
                       .join('')
-                  : emptyBlock('shield', t('activity.diagnostics'), 'Run diagnostics to check the server, E2EE crypto, inbox, CLI, host API, relay and tunnel.')
+                  : emptyBlock('shield', t('activity.diagnostics'), t('activity.diagEmpty'))
               }
             </section>`
           : `<section class="card">
@@ -2815,7 +2885,7 @@ async function runDiagnosticsAction() {
     ui.activityTab = 'diagnostics'
     render()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2846,14 +2916,14 @@ function renderSecurity() {
         <div class="kv-row"><span>${esc(t('settings.instance'))}</span><span class="mono">${esc(creds?.instanceId || '—')}</span></div>
         <div class="kv-row"><span>${esc(t('security.pairingPolicy'))}</span><span>${esc(conn.pairingPolicy === 'deny' ? t('plugins.disabled') : t('common.enabled'))}</span></div>
         <div class="kv-row"><span>${esc(t('security.connectInfo'))}</span><span class="mono" style="font-size:11px">${esc((conn.lanUrls || []).join(', ') || '—')}</span></div>
-        ${conn.relay?.configured ? `<div class="kv-row"><span>Relay</span><span>${esc(conn.relay.connected ? t('common.online') : conn.relay.lastError || t('common.offline'))}</span></div>` : ''}
-        ${conn.tunnel?.provider && conn.tunnel.provider !== 'off' ? `<div class="kv-row"><span>Tunnel</span><span>${esc(conn.tunnel.url || conn.tunnel.error || conn.tunnel.provider)}</span></div>` : ''}
+        ${conn.relay?.configured ? `<div class="kv-row"><span>${esc(t('security.relay'))}</span><span>${esc(conn.relay.connected ? t('common.online') : conn.relay.lastError || t('common.offline'))}</span></div>` : ''}
+        ${conn.tunnel?.provider && conn.tunnel.provider !== 'off' ? `<div class="kv-row"><span>${esc(t('security.tunnel'))}</span><span>${esc(conn.tunnel.url || conn.tunnel.error || conn.tunnel.provider)}</span></div>` : ''}
         <div class="kv-row"><span>${esc(t('security.expires'))}</span><span>${esc(creds?.expiresAt ? formatDate(creds.expiresAt) : '—')}</span></div>
       </div>
     </section>
     <section class="card">
       <div class="card-head">
-        <div><h3>${esc(t('security.devices'))}</h3><p class="sub">${devices.length} paired device${devices.length === 1 ? '' : 's'}</p></div>
+        <div><h3>${esc(t('security.devices'))}</h3><p class="sub">${esc(countText('security.pairedOne', 'security.pairedMany', devices.length))}</p></div>
         <button class="btn sm danger" data-action="security-revoke-all" ${devices.length ? '' : 'disabled'}>${esc(t('security.revokeAll'))}</button>
       </div>
       ${
@@ -2864,12 +2934,12 @@ function renderSecurity() {
                 return `<div class="device-card">
                   <div class="folder-icon ${device.online ? '' : 'file'}">${icon('phone')}</div>
                   <div class="device-main">
-                    <strong>${esc(device.name || 'Phone')}${isCurrent ? pill(t('security.thisDevice'), 'accent') : ''}${device.online ? pill(t('common.online'), 'success') : pill(t('common.offline'), '')}</strong>
+                    <strong>${esc(device.name || t('security.phoneFallback'))}${isCurrent ? pill(t('security.thisDevice'), 'accent') : ''}${device.online ? pill(t('common.online'), 'success') : pill(t('common.offline'), '')}</strong>
                     <small>${esc(device.platform || '')}${device.osVersion ? ` ${esc(device.osVersion)}` : ''}${device.appVersion ? ` · app ${esc(device.appVersion)}` : ''} · ${esc(device.channel || 'lan')}</small>
                     <small>${esc(t('security.paired', { time: formatTime(device.createdAt) }))} · ${esc(t('security.lastSeen', { time: formatTime(device.lastSeenAt) }))}${device.lastIp ? ` · ${esc(device.lastIp)}` : ''}</small>
                     <small class="mono">${esc(device.credentialHint || device.keyIdHint || '')}</small>
                   </div>
-                  ${!isCurrent ? `<button class="btn sm danger" data-action="security-revoke" data-id="${esc(device.id)}" data-name="${esc(device.name || 'Phone')}">${esc(t('security.revoke'))}</button>` : ''}
+                  ${!isCurrent ? `<button class="btn sm danger" data-action="security-revoke" data-id="${esc(device.id)}" data-name="${esc(device.name || t('security.phoneFallback'))}">${esc(t('security.revoke'))}</button>` : ''}
                 </div>`
               })
               .join('')}</div>`
@@ -2879,13 +2949,13 @@ function renderSecurity() {
     ${
       official.length
         ? `<section class="card">
-            <div class="card-head"><h3>Official Orca Mobile</h3></div>
+            <div class="card-head"><h3>${esc(t('security.officialTitle'))}</h3></div>
             <div class="stack">${official
               .map((device) => {
                 const id = String(device.id || device.deviceId || '')
                 return `<div class="device-card">
                   <div class="folder-icon">${icon('phone')}</div>
-                  <div class="device-main"><strong>${esc(device.name || device.deviceName || id || 'Orca device')}</strong><small>${esc([device.platform, device.kind, device.connectionMode].filter(Boolean).join(' · '))}</small></div>
+                  <div class="device-main"><strong>${esc(device.name || device.deviceName || id || t('security.orcaDevice'))}</strong><small>${esc([device.platform, device.kind, device.connectionMode].filter(Boolean).join(' · '))}</small></div>
                   ${id ? `<button class="btn sm danger" data-action="security-revoke-official" data-id="${esc(id)}">${esc(t('security.revoke'))}</button>` : ''}
                 </div>`
               })
@@ -2928,7 +2998,7 @@ async function editBaseUrlModal() {
   if (!next || next.trim() === current) return
   const value = next.trim().replace(/\/+$/, '')
   if (!/^https?:\/\//i.test(value)) {
-    toast('Address must start with http:// or https://', 'error')
+    toast(t('security.invalidAddress'), 'error')
     return
   }
   const old = client.credentials.baseUrl
@@ -2942,7 +3012,7 @@ async function editBaseUrlModal() {
     render()
   } catch (error) {
     client.setBaseUrl(old)
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2953,7 +3023,7 @@ async function revokeDevice(id, name) {
     toast(t('toast.saved'), 'success')
     await loadSecurity({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -2970,11 +3040,11 @@ async function revokeAllDevices() {
 async function revokeOfficialDevice(id) {
   try {
     const result = await client.post('/official/revoke', { id })
-    if (!result.revoked) throw new Error(result.error || 'Revoke failed')
+    if (!result.revoked) throw new Error(result.error || t('security.revokeFailed'))
     toast(t('toast.saved'), 'success')
     await loadSecurity({ quiet: true })
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -3015,6 +3085,7 @@ function notificationStatus() {
 function renderSettings() {
   const notif = notificationStatus()
   const info = data.settingsInfo?.server || {}
+  const langPref = settings.lang === 'zh' || settings.lang === 'en' ? settings.lang : 'auto'
   return `<main class="page">
     ${pageHead(t('settings.title'))}
     <div class="settings-group">
@@ -3028,11 +3099,12 @@ function renderSettings() {
         </div>
       </div>
       <div class="settings-row">
-        <div class="label"><strong>${esc(t('settings.language'))}</strong></div>
+        <div class="label"><strong>${esc(t('settings.language'))}</strong><small>${esc(t('settings.languageHint'))}</small></div>
         <div class="control">
           <div class="segmented">
-            <button class="${resolvedLang() === 'zh' ? 'active' : ''}" data-action="lang-set" data-lang="zh">中文</button>
-            <button class="${resolvedLang() === 'en' ? 'active' : ''}" data-action="lang-set" data-lang="en">English</button>
+            <button class="${langPref === 'auto' ? 'active' : ''}" data-action="lang-set" data-lang="auto">${esc(t('settings.languageAuto'))}</button>
+            <button class="${langPref === 'zh' ? 'active' : ''}" data-action="lang-set" data-lang="zh">中文</button>
+            <button class="${langPref === 'en' ? 'active' : ''}" data-action="lang-set" data-lang="en">English</button>
           </div>
         </div>
       </div>
@@ -3118,7 +3190,7 @@ async function enableNotifications() {
     }
     render()
   } catch (error) {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -3158,23 +3230,9 @@ function renderMore() {
 }
 
 function renderAbout() {
-  const features = [
-    'E2EE protocol v2 pairing (one-time ticket, AES-256-GCM, HMAC-SHA256)',
-    'LAN direct connection and self-hosted relay tunnel',
-    'Sessions, live transcripts, steering, queueing, stop and rename',
-    'Workspaces: open, rename, create and delete worktrees',
-    'Files: browse, read, edit, create, rename, delete, inbox and uploads',
-    'Git: status, diff, stage, commit, push, branches, log and show',
-    'Automations: create, edit, pause, resume, run now and delete',
-    'Plugins: install with approval, update, enable, disable, logs, uninstall',
-    'Models and managed accounts',
-    'Subagents and workers',
-    'Voice dictation (browser speech recognition) and file attachments',
-    'Remote computer access through the desktop panel',
-    'Desktop and browser notifications'
-  ]
+  const features = Array.from({ length: 13 }, (_item, index) => t(`about.feature.${index + 1}`))
   return `<main class="page">
-    ${pageHead(t('about.title'), `v1.0.0 · instance ${creds?.instanceId || ''}`)}
+    ${pageHead(t('about.title'), t('about.instanceLine', { id: creds?.instanceId || '' }))}
     <section class="card">
       <div class="row" style="gap:12px">
         ${brandMark()}
@@ -3190,7 +3248,7 @@ function renderAbout() {
       </div>
     </section>
     <section class="card">
-      <h3>Credits</h3>
+      <h3>${esc(t('about.creditsTitle'))}</h3>
       <p class="sub">${esc(t('about.credits'))}</p>
       <div class="kv-row"><span>${esc(t('settings.host'))}</span><span>${esc(creds?.hostName || '—')}</span></div>
       <div class="kv-row"><span>${esc(t('settings.instance'))}</span><span class="mono">${esc(creds?.instanceId || '—')}</span></div>
@@ -3211,11 +3269,11 @@ function handleLoadError(error) {
   else if (!['device-revoked', 'device-expired', 'unauthorized'].includes(code)) markOnline()
   if (['device-revoked', 'device-expired', 'unauthorized'].includes(code)) return
   if (!hasRouteData()) {
-    routeError = error.message || t('common.error')
+    routeError = localizeError(error)
     loading.route = false
     if (client && creds) render()
   } else if (code !== 'network_error') {
-    toast(error.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   }
 }
 
@@ -3449,7 +3507,7 @@ async function handleAction(action, el, event) {
         markOnline()
         toast(t('workspaces.open'), 'success')
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'workspace-session':
@@ -3481,7 +3539,7 @@ async function handleAction(action, el, event) {
         await loadInbox()
         void result
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'file-new': {
@@ -3495,14 +3553,14 @@ async function handleAction(action, el, event) {
         toast(t('toast.saved'), 'success')
         await loadFiles()
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     }
     case 'file-new-folder': {
       const ws = route.query.get('ws')
       const dir = route.query.get('path') || ''
-      const name = await promptDialog({ title: t('files.newFolder'), label: t('files.name'), placeholder: 'folder', confirmText: t('common.create') })
+      const name = await promptDialog({ title: t('files.newFolder'), label: t('files.name'), placeholder: t('files.folderPlaceholder'), confirmText: t('common.create') })
       if (!name || !name.trim()) break
       try {
         const path = dir ? `${dir}/${name.trim()}` : name.trim()
@@ -3510,7 +3568,7 @@ async function handleAction(action, el, event) {
         toast(t('toast.saved'), 'success')
         await loadFiles()
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     }
@@ -3551,7 +3609,7 @@ async function handleAction(action, el, event) {
         toast(t('toast.saved'), 'success')
         await loadFiles()
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     }
@@ -3566,7 +3624,7 @@ async function handleAction(action, el, event) {
         toast(t('toast.deleted'), 'success')
         await loadFiles()
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     }
@@ -3584,7 +3642,7 @@ async function handleAction(action, el, event) {
         await client.post('/git/stage', { workspaceId: data.git.workspaceId, paths: [el.dataset.path] })
         await loadGit({ quiet: true })
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'git-unstage':
@@ -3592,7 +3650,7 @@ async function handleAction(action, el, event) {
         await client.post('/git/unstage', { workspaceId: data.git.workspaceId, paths: [el.dataset.path] })
         await loadGit({ quiet: true })
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'git-stage-all':
@@ -3600,7 +3658,7 @@ async function handleAction(action, el, event) {
         await client.post('/git/stage', { workspaceId: data.git.workspaceId, all: true })
         await loadGit({ quiet: true })
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'git-unstage-all':
@@ -3608,7 +3666,7 @@ async function handleAction(action, el, event) {
         await client.post('/git/unstage', { workspaceId: data.git.workspaceId, all: true })
         await loadGit({ quiet: true })
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'git-suggest':
@@ -3660,7 +3718,7 @@ async function handleAction(action, el, event) {
         toast(t('plugins.updating'), 'success')
         await loadPlugins()
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'plugin-toggle':
@@ -3711,7 +3769,7 @@ async function handleAction(action, el, event) {
         await loadActivity()
         toast(t('toast.deleted'), 'success')
       } catch (error) {
-        toast(error.message || t('common.error'), 'error')
+        toast(localizeError(error), 'error')
       }
       break
     case 'activity-run-diagnostics':
@@ -3743,7 +3801,7 @@ async function handleAction(action, el, event) {
       render()
       break
     case 'lang-set':
-      settings.lang = el.dataset.lang || 'zh'
+      settings.lang = el.dataset.lang === 'zh' || el.dataset.lang === 'en' ? el.dataset.lang : 'auto'
       persistSettings()
       applyAppearance()
       render()
@@ -3773,7 +3831,7 @@ appRoot.addEventListener('click', (event) => {
   if (!button || button.disabled) return
   if (button.tagName === 'A') event.preventDefault()
   void handleAction(button.dataset.action, button, event).catch((error) => {
-    toast(error?.message || t('common.error'), 'error')
+    toast(localizeError(error), 'error')
   })
 })
 
@@ -3871,6 +3929,16 @@ appRoot.addEventListener('keydown', (event) => {
 })
 
 window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#pair=')) {
+    const href = location.href
+    if (creds && client) {
+      void pairFromLink(href)
+    } else {
+      renderAuth({ pairing: true })
+      void pairFromLink(href)
+    }
+    return
+  }
   if (!client || !creds) return
   route = parseRoute(location.hash)
   void onRouteEnter()

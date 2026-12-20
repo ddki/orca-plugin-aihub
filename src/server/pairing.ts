@@ -4,6 +4,7 @@ import * as e2ee from '../shared/e2ee'
 import type { ApiError, DeviceRecord, PairingPolicy, PublicDevice } from '../shared/types'
 import { headerOf } from './e2ee-request'
 import { errorMessage, type MobileStore } from './store'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 export const DEVICE_KEY_RE = /^[A-Za-z0-9_-]{43}$/
 export const KEY_ID_RE = /^[0-9a-f]{16}$/
@@ -140,7 +141,7 @@ export class PairingManager {
     this.store.rotateTicket()
     void this.store.savePairing()
     this.store.log('info', 'pairing ticket rotated')
-    this.store.note('pairing', 'Pairing code regenerated')
+    this.store.note('pairing', uiText(systemUiLocale(), 'activity.pairingRegenerated'))
   }
 
   rateLimited(ip: string): boolean {
@@ -248,7 +249,11 @@ export class PairingManager {
     void this.store.savePairing()
     this.store.saveStats()
     this.store.log('info', `paired new device ${record.name} (${record.platform}) from ${context.ip || 'unknown'}`)
-    this.store.note('pairing', `New device paired: ${record.name}`, `${record.platform} · ${context.ip || 'unknown'}`)
+    this.store.note(
+      'pairing',
+      uiText(systemUiLocale(), 'activity.devicePaired', { name: record.name }),
+      `${record.platform} · ${context.ip || 'unknown'}`
+    )
 
     const payload = {
       ok: true,
@@ -327,7 +332,7 @@ export class PairingManager {
     device.deviceKey = ''
     void this.store.saveDevices()
     this.store.log('info', `revoked device ${device.name} (${device.id})`)
-    this.store.note('security', `Device revoked: ${device.name}`)
+      this.store.note('security', uiText(systemUiLocale(), 'activity.deviceRevoked', { name: device.name }))
     return true
   }
 
@@ -343,7 +348,7 @@ export class PairingManager {
     if (count) {
       void this.store.saveDevices()
       this.store.log('warn', `${reason}: revoked ${count} device(s)`)
-      this.store.note('security', `Revoked all devices (${count})`)
+      this.store.note('security', uiText(systemUiLocale(), 'activity.allDevicesRevoked', { count }))
     }
     return count
   }

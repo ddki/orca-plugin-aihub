@@ -40,7 +40,7 @@ test('worker exposes status, settings, pairing and events without starting the s
   })
   assert.equal(host.callsOf('notifications.show').length, beforeNotifications + 1)
   const afterEvent = await worker.request('mobile.state')
-  assert.equal(afterEvent.activity.some((a) => a.title.includes('Demo agent needs you')), true)
+  assert.equal(afterEvent.activity.some((a) => a.kind === 'agent' && a.title.includes('Demo agent')), true)
 
   await worker.emit('workspace.created', {
     workspaceId: 'ws-1',

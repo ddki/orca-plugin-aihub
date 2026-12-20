@@ -10,6 +10,7 @@ import {
   type RouteDef
 } from './route-types'
 import { errorMessage } from './store'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 const SCHEDULE_PRESETS = [
   { id: 'every-15m', label: 'Every 15 minutes', schedule: '*/15 * * * *', description: 'Cron expression: every 15 minutes' },
@@ -279,7 +280,7 @@ export const platformRoutes: RouteDef[] = [
           ...(body.enabled !== undefined ? { enabled: Boolean(body.enabled) } : {})
         })
         ctx.server.log('info', `automation created: ${name}`)
-        ctx.server.store.note('automation', `Automation created: ${name}`, schedule)
+        ctx.server.store.note('automation', uiText(systemUiLocale(), 'activity.automationCreated', { name }), schedule)
         return ok({ ...result, created: true })
       } catch (error) {
         return fail(400, errorMessage(error), (error as { code?: string }).code || 'automation_create_failed')
@@ -634,7 +635,7 @@ async function installPlugin(ctx: import('./route-types').RouteContext) {
       ...(stringField(body, 'catalog') ? { catalog: stringField(body, 'catalog') } : {})
     })
     ctx.server.log('info', `plugin installed from mobile: ${target}`)
-    ctx.server.store.note('plugins', 'Plugin installed', target)
+    ctx.server.store.note('plugins', uiText(systemUiLocale(), 'activity.pluginInstalled'), target)
     return ok({ target, result })
   } catch (error) {
     if (error instanceof BackendError) {
@@ -673,7 +674,7 @@ async function pluginAction(
   try {
     const result = await ctx.server.backend.pluginAction(action, pluginKey)
     ctx.server.log('info', `plugin ${action} from mobile: ${pluginKey}`)
-    ctx.server.store.note('plugins', `Plugin ${action}`, pluginKey)
+    ctx.server.store.note('plugins', uiText(systemUiLocale(), 'activity.pluginAction', { action }), pluginKey)
     return ok({ pluginKey, action, result })
   } catch (error) {
     if (error instanceof BackendError) {

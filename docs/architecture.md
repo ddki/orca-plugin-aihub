@@ -51,17 +51,18 @@
 | `src/server/qr.ts` | 基于 `vendor/qrcode.cjs` 的紧凑 SVG 二维码生成 |
 | `src/server/http.ts` | JSON/文本/静态文件/CORS/请求体/查询工具 |
 | `relay/server.mjs` | 独立中继：长轮询、请求队列、响应回传、代理、健康检查、可选 secrets、实例清理 |
-| `mobile/` | PWA：`index.html`、`styles.css`、`app.js`（状态/路由/页面/交互）、`crypto.js`（协议 v2）、`ui.js`（Markdown/图标/弹窗/Toast）、`i18n.js`（中英）、`vendor/noble.js` |
-| `panel/` | 桌面 HTML 主面板：`index.html`、`panel.css`、`panel.js` |
+| `mobile/` | PWA：`index.html`、`styles.css`、`app.js`（状态/路由/页面/交互）、`crypto.js`（协议 v2）、`ui.js`（Markdown/图标/弹窗/Toast）、`i18n.js`（中英词典、按设备语言自动匹配、未翻译键检测）、`vendor/noble.js` |
+| `panel/` | 桌面 HTML 主面板：`index.html`、`panel.css`、`panel.js`、`i18n.js`（中英词典、跟随 `window.orca.locale`、自动/中文/English 偏好） |
+| `src/shared/ui-i18n.ts` | 原生 UI、worker 与服务端共用的中英词典：状态面板、通知、状态栏、命令结果、活动事件、诊断、系统语言检测（`systemUiLocale`） |
 | `vendor/qrcode.cjs` | 离线二维码生成（MIT） |
 | `scripts/` | 图标生成、中继快速验证脚本 |
-| `test/` | 协议向量、配对、服务器集成（真实 git）、浏览器加密、worker、Components 面板测试 |
+| `test/` | 协议向量、配对、服务器集成（真实 git）、浏览器加密、国际化键覆盖、worker、Components 面板测试 |
 
 ## 3. Worker 生命周期
 
 1. Orca 启动 trusted-worker 并调用 `activate(orca)`；`Runtime` 读取 `orca.settings` 并 `store.load()` 载入持久状态。
 2. 注册：
-   - 15 个 panel handler（状态、开关、重启、配置、设备、中继、自检、日志、官方配对/设备/吊销、远程配对、打开收件箱、中继密钥）
+   - 16 个 panel handler（状态、开关、重启、配置、设备、中继、自检、日志、官方配对/设备/吊销、远程配对、打开收件箱、中继密钥）
    - 5 个命令
    - 4 个事件（`agent.status.changed`、workspace created/removed/changed）
    - 1 个钩子（`agent.tool.before`，`onError: pass`）
@@ -163,7 +164,8 @@
 - **实时**：`/events/stream` SSE 触发列表/聊天刷新与通知；SSE 不可用（中继）自动进入轮询回退 `/status` + 页面定时刷新；聊天页 1.6s 轮询消息。
 - **离线**：发送失败进入 `localStorage` 队列，联网/重连后顺序补发；聊天中显示待发气泡。
 - **语音**：`SpeechRecognition/webkitSpeechRecognition`（语言可选）；不支持时提示改用文件上传。
-- **主题/语言**：跟随系统/浅色/深色；中文/English；聊天字号 12–20px。
+- **主题/语言**：跟随系统/浅色/深色；语言默认「自动」跟随手机/浏览器语言（`navigator.language`），可在设置中切换 自动 / 中文 / English 并持久化；响应系统 `languagechange`；聊天字号 12–20px。
+- **错误与数据本地化**：按错误码/消息将网络、配对、重放、时钟偏差、吊销/过期、文件过大等提示映射为当前语言；扩展能力卡与诊断标题按 `id` 映射；活动事件、诊断详情、桌面通知由电脑语言生成。
 - **PWA**：`manifest.webmanifest`、主题色、apple-mobile-web-app 标签、独立窗口显示。Service Worker 因 LAN HTTP 无法注册而未加入离线缓存。
 
 ## 9. 测试与验证策略
@@ -173,11 +175,14 @@
 | `test/e2ee.test.ts` | 协议向量（密钥、pair/up/down/params、canonical、signature）、篡改、编码、压缩、畸形设备键 |
 | `test/pairing.test.ts` | 配对回包、票据一次性、旧协议拒绝、deny、鉴权（header/bearer/cookie）、吊销、过期 |
 | `test/mobile-crypto.test.ts` | 浏览器纯 JS 加密与向量一致、配对链接解析 |
+| `test/i18n.test.ts` | 面板/移动端/原生 UI 中英词典键覆盖、自动语言解析与手动覆盖、翻译插值、无缺失键 |
 | `test/server.test.ts` | 真实 HTTP 服务器 + 真实临时 git 仓库 + 假后端：健康、配对、E2EE GET/POST、列表信封、SSE 加密 hello 帧、会话/搜索/模型/命令、工作区/新建会话、文件/上传/分片/收件箱/越界拒绝、Git、自动化、账户、插件审批、官方/远程配对、扩展卡、deny、自我吊销 |
 | `test/panel-status.test.tsx` | Components 面板渲染、状态切换、重生成按钮 |
 | `test/worker.test.ts` | worker 请求/设置/配对/自检/日志清理/事件通知/工作区事件，以及真实端口启停和健康检查 |
 
 真实环境验证（Orca 1.4.316，Windows）还覆盖：iPhone 视口渲染、真实 WebCrypto 不可用环境下的配对、所有页面、文件创建/删除、设置主题/语言/字号、诊断、插件日志、修改连接地址、中继切换与轮询降级、中继独立冒烟。
+
+国际化真实验证：Orca 当前 `window.orca.locale = "zh"`、系统 `navigator.language = "zh-CN"`；桌面面板与状态面板默认显示中文；移动端首次访问默认中文且未写入显式语言偏好，设置页「自动 / 中文 / English」切换后可恢复自动；中文配对错误、诊断标题/详情、活动事件均已验证。`orca plugin shot` 捕获的中文面板/状态面板与 13 张移动端中文截图位于 `assets/screenshots/`。
 
 ## 10. 已知限制
 
@@ -188,3 +193,4 @@
 - `git commit-message` 为启发式，不调用模型。
 - 中继不支持流式 SSE，自动退回轮询。
 - `mobile/vendor/noble.js` 为打包产物；升级依赖时需要重新用 esbuild 打包。
+- Orca 插件 manifest 的静态字符串（插件描述、设置项与命令标题）不支持运行时语言切换，保持英文；服务器技术日志保持英文。

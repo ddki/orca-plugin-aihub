@@ -10,6 +10,7 @@ import {
 } from './route-types'
 import { errorMessage } from './store'
 import type { AgentInfo, ModelCatalog, WorkspaceInfo } from './backend'
+import { systemUiLocale, uiText } from '../shared/ui-i18n'
 
 const AGENT_COMMANDS = [
   { id: 'continue', name: 'Continue', description: 'Ask the agent to continue its current task', kind: 'prompt', body: 'continue' },
@@ -163,7 +164,11 @@ export const sessionRoutes: RouteDef[] = [
       try {
         const result = await ctx.server.backend.sendToAgent(sessionId, text, { steer })
         ctx.server.log('info', `sent ${text.length} chars to session ${sessionId.slice(0, 8)} (${steer ? 'steer' : 'queue'})`)
-        ctx.server.store.note('session', `Message sent to ${sessionId.slice(0, 8)}`, text.slice(0, 120))
+        ctx.server.store.note(
+          'session',
+          uiText(systemUiLocale(), 'activity.messageSent', { session: sessionId.slice(0, 8) }),
+          text.slice(0, 120)
+        )
         ctx.server.broadcastEvent({
           type: 'device/session-activity',
           sessionId,
@@ -218,7 +223,7 @@ export const sessionRoutes: RouteDef[] = [
           workspaceId = created.workspaceId
           createdWorkspace = true
           ctx.server.log('info', `created workspace ${workspaceId}`)
-          ctx.server.store.note('workspace', `Workspace created from mobile`, workspaceId)
+          ctx.server.store.note('workspace', uiText(systemUiLocale(), 'activity.workspaceCreated'), workspaceId)
         } catch (error) {
           return fail(400, errorMessage(error), (error as { code?: string }).code || 'workspace_create_failed')
         }
@@ -232,7 +237,11 @@ export const sessionRoutes: RouteDef[] = [
           ...(effort ? { effort } : {})
         })
         ctx.server.log('info', `launched ${agent} in workspace ${workspaceId}`)
-        ctx.server.store.note('session', `New ${agent} session started`, workspaceId)
+        ctx.server.store.note(
+          'session',
+          uiText(systemUiLocale(), 'activity.sessionStarted', { agent }),
+          workspaceId
+        )
         ctx.server.broadcastEvent({
           type: 'device/session-activity',
           at: Date.now(),
@@ -366,7 +375,7 @@ export const sessionRoutes: RouteDef[] = [
           ...(boolField(body, 'open', false) ? { open: true } : {})
         })
         ctx.server.log('info', `workspace created: ${result.workspaceId}`)
-        ctx.server.store.note('workspace', 'Workspace created from mobile', result.workspaceId)
+        ctx.server.store.note('workspace', uiText(systemUiLocale(), 'activity.workspaceCreated'), result.workspaceId)
         ctx.server.broadcastEvent({ type: 'device/workspaces-changed', at: Date.now() })
         ctx.server.notifyState()
         return ok({ ...result, created: true })
@@ -387,7 +396,7 @@ export const sessionRoutes: RouteDef[] = [
           timeoutMs: 60_000
         })
         ctx.server.log('warn', `workspace removed from mobile: ${workspaceId}`)
-        ctx.server.store.note('workspace', 'Workspace removed from mobile', workspaceId)
+        ctx.server.store.note('workspace', uiText(systemUiLocale(), 'activity.workspaceRemoved'), workspaceId)
         ctx.server.broadcastEvent({ type: 'device/workspaces-changed', at: Date.now() })
         return ok({ deleted: true, workspaceId })
       } catch (error) {

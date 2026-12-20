@@ -22,6 +22,7 @@ import { RelayClient } from './server/relay'
 import { MobileStore, errorMessage } from './server/store'
 import { TunnelManager } from './server/tunnel'
 import { bestLanUrl, lanUrls } from './server/network'
+import { systemUiLocale, uiText, type UiLocale } from './shared/ui-i18n'
 
 export const VERSION = '1.0.0'
 export const PLUGIN_KEY = 'local.mobile'
@@ -42,9 +43,11 @@ class Runtime {
   private lastStatusText = ''
   private disposed = false
   private readonly disposables: { dispose(): void }[] = []
+  private readonly uiLocale: UiLocale
 
   constructor(orca: OrcaWorkerApi) {
     this.orca = orca
+    this.uiLocale = systemUiLocale()
     const kv = {
       get: async (key: string): Promise<unknown> => (await orca.storage.get(key)) as unknown,
       set: async (key: string, value: unknown): Promise<void> => {
@@ -320,8 +323,8 @@ class Runtime {
           at: now
         })
         this.server.notifyUser(
-          `${event.agent} wants to run ${event.tool}`,
-          'Approve or deny from your phone; desktop Orca still asks as usual.'
+          uiText(this.uiLocale, 'notify.approvalTitle', { agent: event.agent, tool: event.tool }),
+          uiText(this.uiLocale, 'notify.approvalBody')
         )
         this.server.emitState()
         const decision = await this.server.waitForApproval(id, 1500)
@@ -344,22 +347,24 @@ class Runtime {
         await this.setSetting('enabled', next)
         if (next) await this.startServer()
         else await this.stopServer()
-        return next ? `AI-HUB Mobile started on port ${this.server.port}` : 'AI-HUB Mobile stopped'
+        return next
+          ? uiText(this.uiLocale, 'command.started', { port: this.server.port ?? '—' })
+          : uiText(this.uiLocale, 'command.stopped')
       }),
       this.orca.commands.register('mobile.pair', async () => {
         const snapshot = this.server.snapshot()
         if (!snapshot.server.running) {
-          return `AI-HUB Mobile is stopped. Run "Mobile: Toggle remote server" or enable it in Settings.`
+          return uiText(this.uiLocale, 'command.pairStopped')
         }
         const url = snapshot.pairing.qrPayload
         return url
-          ? `AI-HUB Mobile pairing link (one-time ticket): ${url}`
-          : 'AI-HUB Mobile is running but no LAN address is available.'
+          ? uiText(this.uiLocale, 'command.pairLink', { url })
+          : uiText(this.uiLocale, 'command.pairNoLan')
       }),
       this.orca.commands.register('mobile.regenerate', async () => {
         this.pairing.regenerate()
         this.server.emitState()
-        return this.server.snapshot().pairing.qrPayload || 'Pairing code regenerated'
+        return this.server.snapshot().pairing.qrPayload || uiText(this.uiLocale, 'command.regenerated')
       }),
       this.orca.commands.register('mobile.openWeb', async () => {
         const snapshot = this.server.snapshot()
@@ -466,14 +471,20 @@ class Runtime {
     if (previous !== state) {
       const title = String(payload.title || 'Agent')
       if (state === 'blocked' || state === 'waiting') {
-        this.store.note('agent', `${title} needs you`, state)
+        this.store.note('agent', uiText(this.uiLocale, 'activity.agentNeeds', { title }), state)
         this.server.notifyUser(
-          `${title} needs your input`,
-          `${payload.agent || 'Agent'} is waiting in ${payload.workspace || 'a session'}`
+          uiText(this.uiLocale, 'notify.needsTitle', { title }),
+          uiText(this.uiLocale, 'notify.needsBody', {
+            agent: String(payload.agent || 'Agent'),
+            workspace: String(payload.workspace || 'Orca')
+          })
         )
       } else if (state === 'done' && previous && previous !== 'done') {
-        this.store.note('agent', `${title} finished`, 'done')
-        this.server.notifyUser(`${title} finished`, `${payload.agent || 'Agent'} completed its turn`)
+        this.store.note('agent', uiText(this.uiLocale, 'activity.agentFinished', { title }), 'done')
+        this.server.notifyUser(
+          uiText(this.uiLocale, 'notify.doneTitle', { title }),
+          uiText(this.uiLocale, 'notify.doneBody', { agent: String(payload.agent || 'Agent') })
+        )
       }
       this.server.notifyState()
     }
@@ -487,7 +498,11 @@ class Runtime {
       at: Date.now()
     })
     if (kind === 'created' || kind === 'removed') {
-      this.store.note('workspace', `Workspace ${kind}`, String(payload.path || payload.branch || ''))
+      this.store.note(
+        'workspace',
+        uiText(this.uiLocale, 'activity.workspaceEvent', { kind }),
+        String(payload.path || payload.branch || '')
+      )
       this.server.notifyState()
     }
   }
@@ -537,17 +552,19 @@ class Runtime {
 
   private async updateStatusBar(snapshot: MobileSnapshot): Promise<void> {
     const status = snapshot.server
-    let text = 'Mobile off'
+    let text = uiText(this.uiLocale, 'worker.serverOff')
     let tone: 'neutral' | 'accent' | 'success' | 'warning' | 'danger' = 'neutral'
     if (status.starting) {
-      text = 'Mobile starting…'
+      text = uiText(this.uiLocale, 'worker.serverStarting')
       tone = 'accent'
     } else if (status.running) {
       const online = snapshot.devices.filter((d) => d.online).length
-      text = `Mobile :${status.port}${online ? ` · ${online}` : ''}`
+      text = online
+        ? uiText(this.uiLocale, 'worker.serverPortOnline', { port: status.port ?? '—', count: online })
+        : uiText(this.uiLocale, 'worker.serverPort', { port: status.port ?? '—' })
       tone = snapshot.relay.connected ? 'success' : 'accent'
     } else if (status.error) {
-      text = 'Mobile error'
+      text = uiText(this.uiLocale, 'worker.serverError')
       tone = 'warning'
     }
     if (text === this.lastStatusText) return
@@ -581,70 +598,102 @@ class Runtime {
     const snapshot = this.server.snapshot()
     checks.push({
       id: 'server',
-      title: 'Mobile server',
+      title: uiText(this.uiLocale, 'check.server.title'),
       ok: snapshot.server.running && Boolean(snapshot.server.port),
       detail: snapshot.server.running
-        ? `${snapshot.server.host}:${snapshot.server.port}`
-        : snapshot.server.error || 'stopped'
+        ? uiText(this.uiLocale, 'check.server.ok', {
+            host: snapshot.server.host,
+            port: snapshot.server.port ?? '—'
+          })
+        : snapshot.server.error || uiText(this.uiLocale, 'check.server.stopped')
     })
     try {
       const keys = e2ee.deriveSessionKeys(Buffer.alloc(32, 7))
       checks.push({
         id: 'e2ee',
-        title: 'Protocol v2 crypto',
+        title: uiText(this.uiLocale, 'check.e2ee.title'),
         ok: keys.up.length === 32 && keys.down.length === 32 && keys.sig.length === 32,
-        detail: 'AES-256-GCM, HKDF-SHA256 and HMAC-SHA256'
+        detail: uiText(this.uiLocale, 'check.e2ee.ok')
       })
     } catch (error) {
-      checks.push({ id: 'e2ee', title: 'Protocol v2 crypto', ok: false, detail: errorMessage(error) })
+      checks.push({
+        id: 'e2ee',
+        title: uiText(this.uiLocale, 'check.e2ee.title'),
+        ok: false,
+        detail: errorMessage(error)
+      })
     }
     checks.push({
       id: 'pairing',
-      title: 'Pairing ticket',
+      title: uiText(this.uiLocale, 'check.pairing.title'),
       ok: this.store.pairing.ticket.length >= 43,
-      detail: `${this.pairing.publicDevices().length} paired device(s), policy ${this.settings.pairingPolicy}`
+      detail: uiText(this.uiLocale, 'check.pairing.detail', {
+        devices: this.pairing.publicDevices().length,
+        policy: this.settings.pairingPolicy
+      })
     })
     try {
       fs.mkdirSync(this.store.inboxDir, { recursive: true })
       fs.accessSync(this.store.inboxDir, fs.constants.W_OK)
       checks.push({
         id: 'inbox',
-        title: 'Upload inbox',
+        title: uiText(this.uiLocale, 'check.inbox.title'),
         ok: true,
         detail: this.store.inboxDir
       })
     } catch (error) {
-      checks.push({ id: 'inbox', title: 'Upload inbox', ok: false, detail: errorMessage(error) })
+      checks.push({
+        id: 'inbox',
+        title: uiText(this.uiLocale, 'check.inbox.title'),
+        ok: false,
+        detail: errorMessage(error)
+      })
     }
     try {
       await this.backend.runCliJson(['status', '--json'], { timeoutMs: 5000 })
-      checks.push({ id: 'cli', title: 'Orca CLI', ok: true, detail: 'orca status answers' })
+      checks.push({
+        id: 'cli',
+        title: uiText(this.uiLocale, 'check.cli.title'),
+        ok: true,
+        detail: uiText(this.uiLocale, 'check.cli.ok')
+      })
     } catch (error) {
-      checks.push({ id: 'cli', title: 'Orca CLI', ok: false, detail: errorMessage(error) })
+      checks.push({
+        id: 'cli',
+        title: uiText(this.uiLocale, 'check.cli.title'),
+        ok: false,
+        detail: errorMessage(error)
+      })
     }
     checks.push({
       id: 'host-api',
-      title: 'Orca host API',
+      title: uiText(this.uiLocale, 'check.host.title'),
       ok: this.backend.hasHost('workspace.list'),
-      detail: this.backend.hasHost('workspace.list') ? 'available' : 'CLI fallback only'
+      detail: this.backend.hasHost('workspace.list')
+        ? uiText(this.uiLocale, 'check.host.ok')
+        : uiText(this.uiLocale, 'check.host.fallback')
     })
     const port = this.server.port || this.settings.lanPort
     const best = bestLanUrl(port)
     checks.push({
       id: 'network',
-      title: 'LAN addresses',
+      title: uiText(this.uiLocale, 'check.network.title'),
       ok: Boolean(best) || !this.settings.lanEnabled,
-      detail: lanUrls(port).join(', ') || (this.settings.lanEnabled ? 'no private LAN address found' : 'LAN disabled')
+      detail:
+        lanUrls(port).join(', ') ||
+        (this.settings.lanEnabled
+          ? uiText(this.uiLocale, 'check.network.none')
+          : uiText(this.uiLocale, 'check.network.off'))
     })
     checks.push({
       id: 'relay',
-      title: 'Relay',
+      title: uiText(this.uiLocale, 'check.relay.title'),
       ok: !this.settings.relayUrl || snapshot.relay.connected,
       detail: this.settings.relayUrl
         ? snapshot.relay.connected
           ? snapshot.relay.publicUrl || snapshot.relay.url
           : snapshot.relay.lastError || 'not connected'
-        : 'not configured'
+        : uiText(this.uiLocale, 'check.relay.notConfigured')
     })
     const critical = checks.filter((c) => c.id !== 'relay' && c.id !== 'cli')
     return { ok: critical.every((c) => c.ok), checks }
@@ -679,7 +728,7 @@ class Runtime {
       try {
         await this.orca.host.call('statusBar.update', {
           id: 'mobile-status',
-          text: 'Mobile off',
+          text: uiText(this.uiLocale, 'worker.serverOff'),
           icon: 'globe',
           tone: 'neutral'
         })
