@@ -102,8 +102,7 @@ test('native UI dictionary covers every worker/server key used in source', () =>
   const keys = new Set<string>()
   const files = [
     path.join(root, 'src', 'worker.ts'),
-    ...walk(path.join(root, 'src', 'server')),
-    path.join(root, 'src', 'panel-status.tsx')
+    ...walk(path.join(root, 'src', 'server'))
   ]
   for (const file of files) {
     const source = readFileSync(file, 'utf8')

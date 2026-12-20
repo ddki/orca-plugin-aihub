@@ -11,7 +11,7 @@
                 │ 或 relay /r/<id>     │                      │
                 ▼                      ▼                      ▼
 ┌──────────────────────────────── Orca 桌面端 ──────────────────────────────┐
-│  HTML 主面板 (panel/)      Components 状态面板 (src/panel-status.tsx)     │
+│  HTML 主面板 (panel/，内含状态标签，不再单独贡献外部面板)                 │
 │         │ plugin.request / plugin.on / commands / events / hooks          │
 │         ▼                                                                 │
 │  trusted-worker (src/worker.ts)                                           │
@@ -28,11 +28,9 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `orca-plugin.json` | manifest v2：id `mobile`、trusted-worker、两个面板、5 命令、4 事件、1 钩子、状态栏项、16 个设置、13 个能力 |
+| `orca-plugin.json` | manifest v2：id `mobile`、trusted-worker、手机 PNG 图标、1 个 HTML 面板（手机 SVG 活动栏图标）、5 命令、4 事件、1 钩子、状态栏项（`link` 图标）、16 个设置、13 个能力 |
 | `src/worker.ts` | 激活/销毁 worker；创建 store/server/relay/tunnel；注册 panel handlers、命令、事件、钩子、状态栏、设置监听；自检 |
 | `src/protocol.ts` | 面板 ↔ worker 的 `PluginRequests` / `PluginPanelEvents` 类型声明合并 |
-| `src/panel-status.tsx` | Orca Components 状态面板（可在 `orca plugin check`/`shot` 中渲染） |
-| `src/panel-status.check.ts` | Components 面板检查场景（running/stopped） |
 | `src/shared/e2ee.ts` | 协议 v2 字节原语：HKDF、AES-256-GCM、HMAC、AAD、规范化串、签名验证 |
 | `src/shared/e2ee-plain.ts` | 明文 gzip 压缩（`z:"g"`，≥1KB 且协商 `x-dsh-accept-enc: g`） |
 | `src/shared/types.ts` | 设置、设备、快照、中继/隧道状态、API 错误等共享类型 |
@@ -52,11 +50,11 @@
 | `src/server/http.ts` | JSON/文本/静态文件/CORS/请求体/查询工具 |
 | `relay/server.mjs` | 独立中继：长轮询、请求队列、响应回传、代理、健康检查、可选 secrets、实例清理 |
 | `mobile/` | PWA：`index.html`、`styles.css`、`app.js`（状态/路由/页面/交互）、`crypto.js`（协议 v2）、`ui.js`（Markdown/图标/弹窗/Toast）、`i18n.js`（中英词典、按设备语言自动匹配、未翻译键检测）、`vendor/noble.js` |
-| `panel/` | 桌面 HTML 主面板：`index.html`、`panel.css`、`panel.js`、`i18n.js`（中英词典、跟随 `window.orca.locale`、自动/中文/English 偏好） |
-| `src/shared/ui-i18n.ts` | 原生 UI、worker 与服务端共用的中英词典：状态面板、通知、状态栏、命令结果、活动事件、诊断、系统语言检测（`systemUiLocale`） |
+| `panel/` | 桌面 HTML 主面板：`index.html`、`panel.css`、`panel.js`、`i18n.js`（中英词典、跟随 `window.orca.locale`、自动/中文/English 偏好）；内部标签：概览 / 设备 / **状态** / 网络 / 远程与 App / 活动 / 日志 |
+| `src/shared/ui-i18n.ts` | worker 与服务端共用的中英词典：通知、状态栏、命令结果、活动事件、诊断、系统语言检测（`systemUiLocale`） |
 | `vendor/qrcode.cjs` | 离线二维码生成（MIT） |
 | `scripts/` | 图标生成、中继快速验证脚本 |
-| `test/` | 协议向量、配对、服务器集成（真实 git）、浏览器加密、国际化键覆盖、worker、Components 面板测试 |
+| `test/` | 协议向量、配对、服务器集成（真实 git）、浏览器加密、国际化键覆盖、worker 测试 |
 
 ## 3. Worker 生命周期
 
@@ -175,14 +173,15 @@
 | `test/e2ee.test.ts` | 协议向量（密钥、pair/up/down/params、canonical、signature）、篡改、编码、压缩、畸形设备键 |
 | `test/pairing.test.ts` | 配对回包、票据一次性、旧协议拒绝、deny、鉴权（header/bearer/cookie）、吊销、过期 |
 | `test/mobile-crypto.test.ts` | 浏览器纯 JS 加密与向量一致、配对链接解析 |
-| `test/i18n.test.ts` | 面板/移动端/原生 UI 中英词典键覆盖、自动语言解析与手动覆盖、翻译插值、无缺失键 |
+| `test/i18n.test.ts` | 面板/移动端/worker 与服务端 UI 中英词典键覆盖、自动语言解析与手动覆盖、翻译插值、无缺失键 |
 | `test/server.test.ts` | 真实 HTTP 服务器 + 真实临时 git 仓库 + 假后端：健康、配对、E2EE GET/POST、列表信封、SSE 加密 hello 帧、会话/搜索/模型/命令、工作区/新建会话、文件/上传/分片/收件箱/越界拒绝、Git、自动化、账户、插件审批、官方/远程配对、扩展卡、deny、自我吊销 |
-| `test/panel-status.test.tsx` | Components 面板渲染、状态切换、重生成按钮 |
 | `test/worker.test.ts` | worker 请求/设置/配对/自检/日志清理/事件通知/工作区事件，以及真实端口启停和健康检查 |
 
 真实环境验证（Orca 1.4.316，Windows）还覆盖：iPhone 视口渲染、真实 WebCrypto 不可用环境下的配对、所有页面、文件创建/删除、设置主题/语言/字号、诊断、插件日志、修改连接地址、中继切换与轮询降级、中继独立冒烟。
 
-国际化真实验证：Orca 当前 `window.orca.locale = "zh"`、系统 `navigator.language = "zh-CN"`；桌面面板与状态面板默认显示中文；移动端首次访问默认中文且未写入显式语言偏好，设置页「自动 / 中文 / English」切换后可恢复自动；中文配对错误、诊断标题/详情、活动事件均已验证。`orca plugin shot` 捕获的中文面板/状态面板与 13 张移动端中文截图位于 `assets/screenshots/`。
+国际化真实验证：Orca 当前 `window.orca.locale = "zh"`、系统 `navigator.language = "zh-CN"`；桌面面板与内置「状态」标签默认显示中文；移动端首次访问默认中文且未写入显式语言偏好，设置页「自动 / 中文 / English」切换后可恢复自动；中文配对错误、诊断标题/详情、活动事件均已验证。`orca plugin shot` 捕获的中文主面板、内置状态标签页与 13 张移动端中文截图位于 `assets/screenshots/`。
+
+面板合并与图标验证：清单只贡献 1 个 `mobile` HTML 面板（`orca plugin list --json` 确认 `panels` 长度为 1，状态栏项保留）；旧 `Mobile Status` 组件面板及 `src/panel-status.*` 已移除，`orca plugin check` 通过（仅 HTML 面板，无组件场景）。`scripts/gen-icon.mjs` 修复颜色钳制后生成的手机图标通过 `orca plugin validate` 的图标尺寸/大小检查（256×256，约 34 KB）；`orca plugin shot` 分别捕获了默认概览（`panel-light.png`）与内置状态标签（`panel-status-tab-light.png`），均 `settled=true`、无错误。
 
 ## 10. 已知限制
 

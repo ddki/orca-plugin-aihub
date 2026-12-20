@@ -21,17 +21,14 @@
       {
         "id": "mobile",
         "title": "AI-HUB Mobile",
-        "icon": "globe",
+        "icon": {
+          "path": "M17 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z M12 18h.01",
+          "viewBox": "0 0 24 24",
+          "mode": "stroke"
+        },
         "entry": "panel/index.html",
         "ui": "html",
         "whenHidden": "keep"
-      },
-      {
-        "id": "mobile-status",
-        "title": "Mobile Status",
-        "icon": "activity",
-        "entry": "src/panel-status.tsx",
-        "ui": "components"
       }
     ],
     "commands": [
@@ -80,7 +77,7 @@
       {
         "id": "mobile-status",
         "text": "Mobile off",
-        "icon": "globe",
+        "icon": "link",
         "tooltip": "AI-HUB Mobile",
         "command": "mobile.pair"
       }

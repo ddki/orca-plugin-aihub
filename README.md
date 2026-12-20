@@ -6,6 +6,10 @@
 <p align="center">
   <img src="assets/screenshots/panel-light.png" alt="AI-HUB Mobile 桌面面板" width="760" />
 </p>
+<p align="center">
+  <img src="assets/screenshots/panel-status-tab-light.png" alt="内置状态标签页" width="560" />
+  <br/><sub>合并后的内置「状态」标签页，紧跟在「设备」标签之后（不再有独立的 Mobile Status 外部标签）。</sub>
+</p>
 
 <p align="center">
   <img src="assets/screenshots/mobile-sessions.png" alt="会话列表" width="200" />
@@ -33,10 +37,10 @@
 `mobile` 是一个 **Orca trusted-worker 插件**，包含：
 
 - **桌面主面板**（HTML frame）：配对二维码、配对链接、设备管理、网络/中继/隧道设置、官方 Orca Mobile 配对、远程电脑访问、活动与日志；默认跟随 Orca/电脑语言（中文/English），也可在面板右上角手动切换。
-- **原生状态面板**（Orca Components TSX）：侧边栏里的轻量状态、启停、重配对、设备列表；读取 `env.locale` 自动匹配电脑语言。
+- **内置状态标签页**：原先独立的 Mobile Status 面板已合并进主面板内部，作为紧跟在「设备」标签后的 **「状态」** 标签；包含精简连接状态、快捷操作、配对链接、设备列表与最近活动，不再额外占用一个外部标签。
 - **移动服务**：LAN HTTP + 加密 SSE 服务，协议 v2 配对与 E2EE 请求/响应/SSE，设备凭据、吊销、过期、限流、重放防护。
 - **移动 Web 客户端**（响应式 PWA，离线可用纯 JS 加密）：手机浏览器打开配对链接即可获得完整移动端体验；即使手机通过普通 HTTP 局域网访问（无 `crypto.subtle`）也能端到端加密。
-- **国际化**：桌面面板、Components 状态面板、移动 Web 客户端均支持中文 / English；默认自动匹配电脑或手机语言，可手动切换并记住选择。
+- **国际化**：桌面面板（含内置状态标签页）与移动 Web 客户端均支持中文 / English；默认自动匹配电脑或手机语言，可手动切换并记住选择。
 - **自托管中继**：`relay/server.mjs`（零依赖 Node 长轮询反向隧道）+ 插件内的中继客户端，以及可选的 Cloudflare Quick Tunnel / frpc 自动拉起。
 - **官方 Orca 生态集成**：在面板中调用 `orca pair --mobile` 生成官方 Orca Mobile 的配对二维码并管理官方设备；调用 `orca pair` 生成“远程电脑”访问链接/二维码。
 
@@ -97,8 +101,7 @@
 - 桌面通知（配对、需要输入、完成）与浏览器通知；支持在设置中开启。
 
 ### 语言与国际化
-- **桌面 HTML 面板**：默认 `自动（跟随电脑）`，读取 `window.orca.locale`（Orca 界面语言，默认随电脑语言），回退到浏览器语言；右上角可切换 自动 / 中文 / English，选择保存在面板本地存储。
-- **原生状态面板**：读取 Orca Components 的 `env.locale`，Orca 界面语言切换时自动重渲染（中文/English）。
+- **桌面 HTML 面板（含「状态」标签页）**：默认 `自动（跟随电脑）`，读取 `window.orca.locale`（Orca 界面语言，默认随电脑语言），回退到浏览器语言；右上角可切换 自动 / 中文 / English，选择保存在面板本地存储。
 - **移动 Web 客户端**：首次访问默认 `自动`，跟随手机/浏览器语言（中文/English）；设置 → 外观 → 语言可切换 自动 / 中文 / English，并监听系统 `languagechange`。
 - **桌面通知、状态栏、命令结果、活动事件、服务器诊断**：worker 与服务端按电脑系统语言（`Intl` locale）输出中文或英文；移动端再按手机语言映射已知的诊断标题与功能卡。
 - **错误提示**：移动端将网络、配对、重放、时钟偏差、吊销/过期、文件过大等错误码映射为当前界面语言。
@@ -134,7 +137,7 @@ orca plugin dev load . --approve ap1-...
 
 加载后：
 - 状态栏出现 `Mobile :51887`（端口被占用时自动换端口并保存）。
-- 右侧面板出现 **AI-HUB Mobile**（完整面板）与 **Mobile Status**（精简状态面板）。
+- 右侧边栏只出现一个 **AI-HUB Mobile** 面板：内部标签依次为 概览 / 设备 / 状态 / 网络 / 远程与 App / 活动 / 日志；状态标签紧跟在设备后面，不再新建外部标签。
 - 命令面板提供 5 个命令：启停服务、显示配对链接、重生成配对码、显示 Web 地址、运行自检。
 - 设置 → 插件 → AI-HUB Mobile 可配置所有选项。
 
@@ -202,7 +205,7 @@ MobileServer (src/server/server.ts)
   ├─ RelayClient → relay/server.mjs
   └─ TunnelManager → cloudflared / frpc
         ▼
-Orca worker（trusted-worker）←→ 面板 (HTML + Components) / 状态栏 / 命令 / 事件 / 钩子
+Orca worker（trusted-worker）←→ 面板 (HTML，含内置状态标签) / 状态栏 / 命令 / 事件 / 钩子
 ```
 
 ## 开发与测试
@@ -211,23 +214,23 @@ Orca worker（trusted-worker）←→ 面板 (HTML + Components) / 状态栏 / �
 npm install
 npm run typecheck     # tsc --noEmit（0 错误）
 npm run validate      # orca plugin validate .
-npm run test          # orca plugin test .（23 个测试全部通过）
-npm run check         # orca plugin check .（Components 面板场景检查）
+npm run test          # orca plugin test .（21 个测试全部通过）
+npm run check         # orca plugin check .（清单与面板检查）
 ```
 
 测试覆盖：
 - `test/e2ee.test.ts`：与 `dsh-mobile-plugin` 向量逐字节比对、篡改/编码/压缩/配对形状。
 - `test/pairing.test.ts`：配对、票据一次性、旧协议退役、deny 策略、鉴权/吊销/过期。
 - `test/mobile-crypto.test.ts`：浏览器纯 JS 加密（AES-GCM/HKDF/HMAC）与同一份向量一致，配对链接解析。
-- `test/i18n.test.ts`：桌面面板/移动端/原生 UI 双语词典键覆盖检查、自动语言解析（电脑语言/手动覆盖）、翻译插值。
+- `test/i18n.test.ts`：桌面面板/移动端/worker 与服务端 UI 双语词典键覆盖检查、自动语言解析（电脑语言/手动覆盖）、翻译插值。
 - `test/server.test.ts`：真实 HTTP 服务器 + 真实 git 仓库 + 假 Orca 后端：配对、E2EE 请求/响应、列表信封、SSE 加密帧、会话/工作区/文件/上传收件箱/Git/自动化/插件审批/官方配对/吊销全部走一遍。
-- `test/panel-status.test.tsx`：Components 面板渲染与按钮交互。
 - `test/worker.test.ts`：worker 状态/设置/配对轮换/事件/钩子/自检，以及真实端口启停。
 
 真实 Orca 1.4.316 环境验证：
 - 加载为开发插件后服务自动启动（51887 被占用时自动选择了 51888 并保存）。
 - Orca 内置浏览器在 iPhone 视口下完成真实配对、所有页面加载、文件新建/删除、设置切换、诊断、插件日志、修改连接地址、中继切换与轮询降级。
 - 真实 Orca 中确认面板语言默认解析为 `zh`（Orca locale 与系统语言一致）；移动端首次访问默认 `zh-CN`，设置页可在自动/中文/English 之间切换；中文诊断、活动、错误提示与配对页均已验证。
+- 插件图标已修复为可见的手机图标（之前生成脚本把颜色钳制为 0–1 导致图标变黑）；Orca 右侧活动栏面板图标改为手机 SVG，清单只保留一个 `AI-HUB Mobile` 面板；内置「状态」标签页通过 `orca plugin shot` 捕获验证（无渲染错误）。
 - 通过独立中继 `relay/server.mjs` 完成配对、加密 GET/POST、SSE 降级验证：`node scripts/relay-smoke.mjs "<pairing link>"`。
 - 截图见 `assets/screenshots/`。
 

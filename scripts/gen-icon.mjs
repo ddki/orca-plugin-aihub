@@ -86,7 +86,7 @@ function sample(x, y) {
   r = mix(r, 0, 1 - bgA)
   g = mix(g, 0, 1 - bgA)
   b = mix(b, 0, 1 - bgA)
-  return [clamp(r), clamp(g), clamp(b), clamp(a)]
+  return [clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255), clamp(a)]
 }
 
 const rgba = Buffer.alloc(SIZE * SIZE * 4)

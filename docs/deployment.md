@@ -21,7 +21,7 @@ orca plugin dev load . --approve ap1-...
 加载成功后：
 
 - 状态栏显示 `Mobile :<端口>`；
-- 右侧边栏出现 **AI-HUB Mobile** 与 **Mobile Status**；
+- 右侧边栏只出现一个 **AI-HUB Mobile** 面板（标签：概览 / 设备 / 状态 / 网络 / 远程与 App / 活动 / 日志），状态页紧跟在设备后面，不再创建独立的外部状态标签；
 - `orca plugin dev request . mobile.state --json` 可查看实时状态；
 - `orca plugin logs local.mobile` 查看 worker 日志。
 

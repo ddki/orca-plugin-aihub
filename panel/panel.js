@@ -23,6 +23,7 @@ let toastTimer = null
 const TABS = [
   { id: 'overview', labelKey: 'tabs.overview', icon: '◎' },
   { id: 'devices', labelKey: 'tabs.devices', icon: '▣' },
+  { id: 'status', labelKey: 'tabs.status', icon: '◉' },
   { id: 'network', labelKey: 'tabs.network', icon: '⇄' },
   { id: 'remote', labelKey: 'tabs.remote', icon: '⌁' },
   { id: 'activity', labelKey: 'tabs.activity', icon: '◷' },
@@ -606,6 +607,109 @@ function renderActivity() {
     </section>`
 }
 
+function renderStatus() {
+  const { server, pairing, relay, tunnel, devices, activity, inbox } = state
+  const online = devices.filter((d) => d.online).length
+  const recent = [...activity].reverse().slice(0, 6)
+  const stopped = !server.running && !server.starting
+  const lan = server.urls || []
+  return `
+    ${stopped ? `<div class="callout warning"><strong>${esc(t('status.stoppedTitle'))}</strong><br/>${esc(t('status.stoppedBody'))}</div>` : ''}
+    <div class="grid two">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>${esc(t('overview.connection'))}</h2>
+            <p class="sub">${esc(t('status.connectionDesc'))}</p>
+          </div>
+          ${statusPill(server)}
+        </div>
+        <dl class="kv">
+          <dt>${esc(t('kv.port'))}</dt><dd class="mono">${server.port ? esc(server.port) : '—'}</dd>
+          <dt>${esc(t('kv.lan'))}</dt><dd>${lan.length ? lan.map((u) => `<span class="mono">${esc(u)}</span>`).join('<br/>') : `<span class="muted">${esc(t('common.none'))}</span>`}</dd>
+          <dt>${esc(t('kv.public'))}</dt><dd>${pairing.publicUrl ? `<span class="mono">${esc(pairing.publicUrl)}</span>` : `<span class="muted">${esc(t('common.notConfigured'))}</span>`}</dd>
+          <dt>${esc(t('kv.relay'))}</dt><dd>${relay.configured ? `${pill(relay.connected ? t('common.connected') : relay.connecting ? t('common.connecting') : t('common.offline'), relay.connected ? 'success' : relay.connecting ? 'accent' : relay.lastError ? 'warning' : 'accent')} <span class="mono">${esc(relay.url)}</span>` : `<span class="muted">${esc(t('common.off'))}</span>`}</dd>
+          <dt>${esc(t('kv.tunnel'))}</dt><dd>${tunnel.provider === 'off' ? `<span class="muted">${esc(t('common.off'))}</span>` : `${pill(tunnel.running ? t('common.running') : tunnel.error ? t('common.error') : t('common.stopped'), tunnel.running ? 'success' : tunnel.error ? 'warning' : 'neutral')} ${tunnel.url ? `<span class="mono">${esc(tunnel.url)}</span>` : tunnel.error ? `<span class="muted">${esc(tunnel.error)}</span>` : ''}`}</dd>
+          <dt>${esc(t('stat.pairedPhones'))}</dt><dd>${esc(t('status.devicesSummary', { total: devices.length, online }))}</dd>
+          <dt>${esc(t('kv.pairing'))}</dt><dd>${pairing.policy === 'deny' ? esc(t('kv.pairingDeny')) : esc(t('kv.pairingAccept'))}</dd>
+          <dt>${esc(t('kv.inbox'))}</dt><dd>${esc(t('overview.filesCount', { count: inbox.count, size: bytes(inbox.bytes) }))}</dd>
+        </dl>
+        <div class="actions-row">
+          <button class="btn ${server.running ? '' : 'primary'}" data-action="toggle-server">${esc(server.running ? t('hero.stopServer') : t('hero.startServer'))}</button>
+          <button class="btn" data-action="regenerate">${esc(t('overview.newCode'))}</button>
+          <button class="btn ghost" data-action="relay-reconnect" ${relay.configured ? '' : 'disabled'}>${esc(t('overview.reconnect'))}</button>
+          <button class="btn ghost" data-action="open-web" ${pairing.qrPayload ? '' : 'disabled'}>${esc(t('overview.openWeb'))}</button>
+          <button class="btn ghost" data-action="refresh">${esc(t('common.refresh'))}</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>${esc(t('status.pairingTitle'))}</h2>
+            <p class="sub">${esc(t('status.pairingSub'))}</p>
+          </div>
+        </div>
+        ${pairing.qrPayload
+          ? `${linkBox(pairing.qrPayload, true, false)}
+             <p class="sub">${esc(pairing.policy === 'deny' ? t('overview.pairingDenied') : t('status.ticketHint', { prefix: pairing.ticketPrefix }))}</p>`
+          : `<div class="empty">${esc(stopped ? t('overview.qrStopped') : t('empty.noLink'))}</div>`}
+        <div class="callout info">${esc(t('overview.qrHint'))}</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>${esc(t('devices.title'))}</h2>
+          <p class="sub">${esc(t('status.devicesDesc'))}</p>
+        </div>
+        <button class="btn sm danger" data-action="revoke-all" ${devices.length ? '' : 'disabled'}>${esc(t('devices.revokeAll'))}</button>
+      </div>
+      <div class="device-list">
+        ${devices.length
+          ? devices.map((d) => `
+          <div class="device">
+            <div class="device-main">
+              <div class="device-icon" aria-hidden="true">${/ios|iphone|ipad/i.test(d.platform) ? '▯' : /android/i.test(d.platform) ? '▮' : '▣'}</div>
+              <div>
+                <strong>${esc(d.name)}</strong>
+                <small>${esc(d.platform)}${d.osVersion ? ` ${esc(d.osVersion)}` : ''}${d.appVersion ? ` · app ${esc(d.appVersion)}` : ''} · ${esc(d.channel || 'lan')}</small>
+                <small>${d.online ? esc(t('devices.online')) : esc(t('devices.lastSeen', { time: relative(d.lastSeenAt) }))} · ${esc(t('devices.paired', { time: relative(d.createdAt) }))}${d.lastIp ? ` · ${esc(d.lastIp)}` : ''}</small>
+              </div>
+            </div>
+            <div class="device-row-actions">
+              ${d.online ? pill(t('common.online'), 'success') : pill(t('common.offline'))}
+              <button class="btn sm danger" data-action="revoke-device" data-id="${esc(d.id)}">${esc(t('devices.revoke'))}</button>
+            </div>
+          </div>`).join('')
+          : `<div class="empty"><strong>${esc(t('status.noDevicesTitle'))}</strong><br/>${esc(t('status.noDevicesDesc'))}</div>`}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>${esc(t('activity.title'))}</h2>
+          <p class="sub">${esc(t('status.recentDesc'))}</p>
+        </div>
+      </div>
+      <div class="activity-list">
+        ${recent.length
+          ? recent.map((event) => `
+          <div class="activity-item">
+            <span class="activity-dot ${esc(event.kind)}"></span>
+            <div class="activity-main">
+              <strong>${esc(event.title)}</strong>
+              ${event.detail ? `<small>${esc(event.detail)}</small>` : ''}
+            </div>
+            <span class="activity-time" title="${esc(formatDateTime(event.at))}">${esc(relative(event.at))}</span>
+          </div>`).join('')
+          : `<div class="empty">${esc(t('activity.empty'))}</div>`}
+      </div>
+    </section>`
+}
+
 function renderLogs() {
   const logs = [...state.logs].reverse()
   return `
@@ -634,6 +738,7 @@ function renderLogs() {
 function renderContent() {
   switch (activeTab) {
     case 'devices': return renderDevices()
+    case 'status': return renderStatus()
     case 'network': return renderNetwork()
     case 'remote': return renderRemote()
     case 'activity': return renderActivity()

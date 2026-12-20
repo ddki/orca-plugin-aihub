@@ -11,11 +11,10 @@
 
 An Orca **trusted-worker plugin** named `mobile` that ships:
 
-- **Desktop HTML panel**: pairing QR/link, device management, LAN/relay/tunnel settings, official Orca Mobile pairing, remote-computer link, activity and logs; defaults to Orca/computer language (Chinese/English) with an Auto / 中文 / English selector.
-- **Native Components status panel**: compact sidebar status, start/stop, regenerate pairing code, paired devices; reads `env.locale` to follow the computer language.
+- **Single desktop HTML panel**: pairing QR/link, device management, LAN/relay/tunnel settings, official Orca Mobile pairing, remote-computer link, activity and logs. The former external Mobile Status panel is merged into an internal **Status** tab right after **Devices**; defaults to Orca/computer language (Chinese/English) with an Auto / 中文 / English selector.
 - **Mobile service**: LAN HTTP + encrypted SSE, protocol v2 pairing, E2EE envelopes, device credentials, revocation, expiry, rate limits and replay protection.
 - **Responsive mobile PWA**: opens from the pairing link; uses pure-JS noble crypto so E2EE works even on plain-HTTP LAN pages where `crypto.subtle` is unavailable.
-- **Internationalization**: desktop panel, Components status panel and mobile PWA are bilingual (Chinese/English) and default to the computer/device language; manual choices are remembered.
+- **Internationalization**: the desktop panel (including the built-in Status tab) and mobile PWA are bilingual (Chinese/English) and default to the computer/device language; manual choices are remembered.
 - **Self-hosted relay**: dependency-free `relay/server.mjs` (HTTP long-poll reverse tunnel) + plugin relay client, plus optional Cloudflare Quick Tunnel (`cloudflared`) and `frpc` launchers.
 - **Official Orca integration**: generate official Orca Mobile pairing QR (`orca pair --mobile`) and remote-computer access links (`orca pair`) from the panel.
 
@@ -32,7 +31,7 @@ An Orca **trusted-worker plugin** named `mobile` that ships:
 - **Approvals**: `agent.tool.before` bridge lets a phone approve/deny within Orca's 2-second hook window (desktop prompt still appears).
 - **Connections**: LAN direct (default 51887, auto next free port, fixed-port option), self-hosted relay, cloudflared/frpc, Tailscale/IPv6/custom addresses, official Orca Mobile, remote computer.
 - **Security**: exact protocol v2 bytes (shared vectors), one-time tickets, hashed device credentials, 180-day expiry, revoke immediately, replay protection, per-frame encrypted SSE.
-- **Language**: the desktop panel defaults to `Auto (computer)` using `window.orca.locale` with navigator fallback; the Components panel reads `env.locale`; the mobile PWA defaults to the device language and offers Auto / 中文 / English in Settings; worker notifications, status bar, commands, activity events, server diagnostics and common mobile error messages are localized. Orca manifest metadata (setting/command titles) remains English because Orca renders fixed manifest strings.
+- **Language**: the desktop panel (including the Status tab) defaults to `Auto (computer)` using `window.orca.locale` with navigator fallback; the mobile PWA defaults to the device language and offers Auto / 中文 / English in Settings; worker notifications, status bar, commands, activity events, server diagnostics and common mobile error messages are localized. Orca manifest metadata (setting/command titles) remains English because Orca renders fixed manifest strings.
 
 See [docs/feature-matrix.md](docs/feature-matrix.md) for the item-by-item comparison with dsh-mobile-plugin.
 
@@ -45,7 +44,7 @@ orca plugin dev load .                 # first call prints an approval fingerpri
 orca plugin dev load . --approve ap1-...
 ```
 
-The status bar shows `Mobile :51887` (or the next free port), the right sidebar gets **AI-HUB Mobile** and **Mobile Status**, and five commands are registered.
+The status bar shows `Mobile :51887` (or the next free port), the right sidebar gets a single **AI-HUB Mobile** panel (tabs: Overview / Devices / Status / Network / Remote & App / Activity / Logs), and five commands are registered. The plugin icon is a phone; no separate Mobile Status tab is created.
 
 ## Pairing
 
@@ -73,7 +72,7 @@ Full endpoint and protocol reference: [docs/mobile-api.md](docs/mobile-api.md).
 npm install
 npm run typecheck
 npm run validate
-npm run test        # 23 tests
+npm run test        # 21 tests
 npm run check
 node scripts/relay-smoke.mjs "<pairing link>"
 ```
