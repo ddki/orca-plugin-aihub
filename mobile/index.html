@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <meta name="theme-color" content="#070c17" />
+    <meta name="description" content="AI-HUB Mobile — remote control for your Orca workspace with protocol v2 end-to-end encryption." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AI-HUB" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/mobile-icon.png" />
+    <link rel="apple-touch-icon" href="/mobile-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>AI-HUB Mobile</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-splash">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="7" y="2.5" width="10" height="19" rx="2.6" stroke="white" stroke-width="1.7" />
+            <path d="M10.2 5.4h3.6" stroke="white" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M9.2 14.8a4 4 0 0 1 5.6 0M10.6 16.6a2 2 0 0 1 2.8 0" stroke="#dbeafe" stroke-width="1.5" stroke-linecap="round" />
+            <circle cx="12" cy="18.2" r=".9" fill="#dbeafe" />
+          </svg>
+        </div>
+        <strong>AI-HUB Mobile</strong>
+        <span class="spinner"></span>
+      </div>
+    </div>
+    <noscript>
+      <div style="padding: 24px; text-align: center; font-family: sans-serif">
+        AI-HUB Mobile needs JavaScript enabled.
+      </div>
+    </noscript>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

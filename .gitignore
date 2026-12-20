@@ -1,0 +1,7 @@
+node_modules/
+.orca/
+*.log
+dist/
+.DS_Store
+Thumbs.db
+.orca-test-data/

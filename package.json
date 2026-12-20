@@ -1,0 +1,32 @@
+{
+  "name": "orca-plugin-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-HUB Mobile plugin for Orca — a feature-complete port of dsh-mobile-plugin.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "orca",
+    "orca-plugin",
+    "mobile",
+    "remote-control",
+    "e2ee",
+    "relay",
+    "tunnel",
+    "lan",
+    "git",
+    "automation"
+  ],
+  "scripts": {
+    "test": "orca plugin test .",
+    "check": "orca plugin check .",
+    "validate": "orca plugin validate .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke:relay": "node scripts/relay-smoke.mjs",
+    "icon": "node scripts/gen-icon.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  }
+}

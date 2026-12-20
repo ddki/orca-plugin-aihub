@@ -1,0 +1,270 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "mobile",
+  "name": "AI-HUB Mobile",
+  "version": "1.0.0",
+  "description": "AI-HUB mobile remote control for Orca: E2EE v2 pairing, LAN and relay tunnels, mobile web client, session chat, files, Git, plugins, automations, subagents and voice.",
+  "author": {
+    "name": "AI-HUB"
+  },
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.316"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "mobile",
+        "title": "AI-HUB Mobile",
+        "icon": "globe",
+        "entry": "panel/index.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      },
+      {
+        "id": "mobile-status",
+        "title": "Mobile Status",
+        "icon": "activity",
+        "entry": "src/panel-status.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "mobile.toggle",
+        "title": "Mobile: Toggle remote server"
+      },
+      {
+        "id": "mobile.pair",
+        "title": "Mobile: Show pairing link and QR"
+      },
+      {
+        "id": "mobile.regenerate",
+        "title": "Mobile: Regenerate pairing code"
+      },
+      {
+        "id": "mobile.openWeb",
+        "title": "Mobile: Show web client URL"
+      },
+      {
+        "id": "mobile.selfCheck",
+        "title": "Mobile: Run connection self-check"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.tool.before",
+        "onError": "pass"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "mobile-status",
+        "text": "Mobile off",
+        "icon": "globe",
+        "tooltip": "AI-HUB Mobile",
+        "command": "mobile.pair"
+      }
+    ],
+    "settings": [
+      {
+        "key": "enabled",
+        "title": "Enable mobile server",
+        "description": "Start the mobile API and web client automatically when Orca starts.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "lanEnabled",
+        "title": "LAN direct connection",
+        "description": "Listen on the local network so phones on the same Wi-Fi can connect.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "lanPort",
+        "title": "LAN port",
+        "description": "Preferred port for the mobile server. Default 51887, matching AI-HUB.",
+        "type": "integer",
+        "default": 51887,
+        "minimum": 1024,
+        "maximum": 65535
+      },
+      {
+        "key": "fixedPort",
+        "title": "Keep the configured port",
+        "description": "If the port is busy, fail instead of moving to the next free port.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "bindAddress",
+        "title": "Bind address",
+        "description": "0.0.0.0 listens on all interfaces; 127.0.0.1 keeps it local only.",
+        "type": "string",
+        "default": "0.0.0.0",
+        "placeholder": "0.0.0.0"
+      },
+      {
+        "key": "serverName",
+        "title": "Host name shown on phones",
+        "description": "Leave empty to use this computer's host name.",
+        "type": "string",
+        "default": "",
+        "maxLength": 80
+      },
+      {
+        "key": "pairingPolicy",
+        "title": "New device pairing",
+        "description": "code accepts a current pairing QR/link; deny refuses every new device.",
+        "type": "string",
+        "default": "code",
+        "enum": [
+          "code",
+          "deny"
+        ],
+        "enumLabels": [
+          "Accept pairing QR/link",
+          "Refuse new devices"
+        ]
+      },
+      {
+        "key": "relayUrl",
+        "title": "Relay server URL",
+        "description": "Optional Base URL of a self-hosted AI-HUB relay (relay/server.mjs).",
+        "type": "string",
+        "default": "",
+        "placeholder": "https://relay.example.com"
+      },
+      {
+        "key": "publicRelayFallback",
+        "title": "Public relay fallback",
+        "description": "Keep trying configured relay lines when the primary relay is offline.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "tunnelProvider",
+        "title": "Automatic tunnel",
+        "description": "Optionally launch cloudflared or frpc to expose the mobile server publicly.",
+        "type": "string",
+        "default": "off",
+        "enum": [
+          "off",
+          "cloudflared",
+          "frpc"
+        ],
+        "enumLabels": [
+          "Off",
+          "Cloudflare quick tunnel (cloudflared)",
+          "frp client (frpc)"
+        ]
+      },
+      {
+        "key": "cloudflaredPath",
+        "title": "cloudflared executable",
+        "type": "string",
+        "default": "cloudflared",
+        "placeholder": "cloudflared"
+      },
+      {
+        "key": "frpcPath",
+        "title": "frpc executable",
+        "type": "string",
+        "default": "frpc",
+        "placeholder": "frpc"
+      },
+      {
+        "key": "frpcConfig",
+        "title": "frpc config file",
+        "description": "Absolute path to an frpc TOML/INI config whose local port points at this server.",
+        "type": "string",
+        "default": "",
+        "placeholder": "C:\\frp\\frpc.toml"
+      },
+      {
+        "key": "notifications",
+        "title": "Desktop and mobile notifications",
+        "description": "Notify when an agent finishes or needs attention.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "remoteApprovals",
+        "title": "Remote approval bridge",
+        "description": "Let a paired phone approve or deny Claude Code tool calls within Orca's two second hook window.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "maxUploadMb",
+        "title": "Upload size limit (MB)",
+        "description": "Largest single file a paired phone may upload into the inbox.",
+        "type": "integer",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 200
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "terminal:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "automation:read"
+    },
+    {
+      "kind": "automation:write"
+    },
+    {
+      "kind": "history:read"
+    }
+  ]
+}
